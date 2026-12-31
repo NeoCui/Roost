@@ -1,6 +1,6 @@
 // Right after an upload, the server can answer with the new version of some files and the old version of others.
 // Usage: node t16.js <old folder> <new folder>
-const { webkit, chromium, device, problems, URL_: REAL } = require('./kit');
+const { webkit, chromium, device, problems, visit, URL_: REAL } = require('./kit');
 const http = require('http'); const fs = require('fs'); const path = require('path'); const assert = require('assert');
 const [OLD, NEW] = process.argv.slice(2).map((d) => path.resolve(__dirname, d)); const URL_ = 'http://127.0.0.1:8797';
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
@@ -27,7 +27,7 @@ const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
     const again = async (fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (i > 5) throw e; await p.waitForTimeout(500); } };
     const stored = () => again(() => p.evaluate(async () => { const out = {}; for (const n of (await caches.keys()).filter((k) => k.startsWith('roost-app-'))) { const c = await caches.open(n); for (const r of await c.keys()) (out[n.slice(10)] ??= {})[new URL(r.url).pathname] = await (await c.match(r)).text(); } return out; }));
     const mixed = async () => { const s = await stored(); return Object.entries(s).filter(([v, files]) => { const d = [OLD, NEW].find((x) => version(x) === v); return changed.some((f) => files[`/${f}`] !== undefined && files[`/${f}`] !== read(d, f)); }).map(([v]) => v); };
-    const works = async () => { await p.goto('about:blank'); await p.goto(URL_); return p.waitForSelector('.week', { timeout: 6000 }).then(() => true, () => false); };
+    const works = async () => { await p.goto('about:blank'); await visit(p, URL_); return p.waitForSelector('.week', { timeout: 6000 }).then(() => true, () => false); };
     await p.goto(`${URL_}/#join=${code}`); await p.waitForSelector('.week'); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 0)); await p.waitForTimeout(800);
     late = (process.argv[4] ?? changed.filter((f) => f !== 'app.js').map((f) => `/${f}`).join()).split(',');
     assert(await works(), 'blank on the first opening during the gap'); await p.waitForTimeout(3000);

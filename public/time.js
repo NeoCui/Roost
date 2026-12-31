@@ -30,6 +30,14 @@ export const localDate = (s) => {
 };
 export const localText = (d) => `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+const zones = new Map();
+/** Like localText, but with the clocks of another time zone. */
+export function textIn(zone, date) {
+  // Sweden writes dates as 2026-12-29 17:00.
+  if (!zones.has(zone)) zones.set(zone, new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }));
+  return zones.get(zone).format(date).replace(' ', 'T');
+}
+
 const formats = new Map();
 export function say(date, options) {
   const id = JSON.stringify(options);
@@ -37,13 +45,13 @@ export function say(date, options) {
   return formats.get(id).format(typeof date === 'string' ? fromKey(date) : date);
 }
 
-export function clock(date, hour24) {
-  const h = date.getHours();
-  const m = pad(date.getMinutes());
-  return hour24 ? { time: `${pad(h)}:${m}`, half: '' } : { time: `${h % 12 || 12}:${m}`, half: h < 12 ? 'AM' : 'PM' };
+/** Takes a date, or text like localText's. */
+export function clock(at, hour24) {
+  const [h, m] = typeof at === 'string' ? at.slice(11).split(':').map(Number) : [at.getHours(), at.getMinutes()];
+  return hour24 ? { time: `${pad(h)}:${pad(m)}`, half: '' } : { time: `${h % 12 || 12}:${pad(m)}`, half: h < 12 ? 'AM' : 'PM' };
 }
-export function timeText(date, hour24) {
-  const { time, half } = clock(date, hour24);
+export function timeText(at, hour24) {
+  const { time, half } = clock(at, hour24);
   return hour24 ? time : `${time.replace(':00', '')} ${half}`;
 }
 

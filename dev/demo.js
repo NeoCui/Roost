@@ -61,7 +61,7 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
     ev('Team call', D(29), '09:00', '09:30', ['Dad']), ev('Swim practice', D(29), '17:00', '18:00', ['Lily'], { place: 'City pool' }), ev('Book club', D(29), '19:30', '21:00', ['Mom']),
     ev('Story time at the library', D(30), '10:00', '11:00', ['Max']), ev('Car service', D(30), '14:00', '15:00', ['Dad']),
     ev('New Year\u2019s Eve party', D(31), '18:30', '21:00', []),
-    ev('New Year\u2019s Day', '2027-01-01', '', '2027-01-02', []), ev('Hike with the Parks', '2027-01-01', '13:00', '16:00', []),
+    ev('Hike with the Parks', '2027-01-01', '13:00', '16:00', []),
     ev('Soccer', '2027-01-02', '09:30', '11:00', ['Max', 'Dad'], { repeat: 'week' }), ev('Sleepover at Ava\u2019s', '2027-01-02', '17:00', '20:00', ['Lily']),
     ev('Beach trip', '2027-01-15', '', '2027-01-19', [], { count: true }), ev('Dad\u2019s birthday', '2027-01-06', '', '2027-01-07', ['Dad'], { repeat: 'year', count: true }),
     ev('Ice skating', '2027-01-04', '14:00', '15:30', ['Lily', 'Max']), ev('Parent evening', '2027-01-07', '18:00', '19:00', ['Mom', 'Dad']),

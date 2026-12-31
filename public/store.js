@@ -1,4 +1,5 @@
-import { addDays, daysBetween, keyOf, localDate, monthStart, startDays, today } from './time.js';
+import { holidays } from './holidays.js';
+import { addDays, daysBetween, fromKey, keyOf, localDate, localText, monthStart, startDays, textIn, today } from './time.js';
 
 const SAVED = 'roost';
 const saved = (name, fallback) => {
@@ -62,7 +63,7 @@ export function all(kind) {
   return lists.get(kind);
 }
 export const get = (id) => recs.get(id)?.data ?? null;
-export const settings = () => ({ firstDay: 0, hour24: false, fahrenheit: true, nightFrom: '21:30', nightTo: '06:00', ...get('settings') });
+export const settings = () => ({ firstDay: 0, hour24: false, fahrenheit: true, nightFrom: '21:30', nightTo: '06:00', usHolidays: true, chinaHolidays: true, chinaTime: true, ...get('settings') });
 export const people = () => [...all('person')].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
 let persistTimer = 0;
@@ -135,6 +136,18 @@ export const familyCode = () => saved('code', '');
 export const showCode = (code) => code.replace(/(.{4})(?=.)/g, '$1-');
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const CHINA = 'Asia/Shanghai';
+const isUs = (zone) => /-US$/.test(navigator.language) && /^America\/|^Pacific\/Honolulu$/.test(zone);
+const isHere = (zone, now) => textIn(zone, now) === localText(now);
+/** The second clock: China's or, on a trip to China, the one at home. */
+export function otherClock(now) {
+  const { chinaTime, zone: home } = settings();
+  if (!chinaTime) return null;
+  if (!isHere(CHINA, now)) return { name: 'China', zone: CHINA };
+  return home && !isHere(home, now) ? { name: isUs(home) ? 'US' : 'Home', zone: home } : null;
+}
+/** Whether events also tell their hours in China. Not on a trip to China, because the family's events keep the times from home. */
+export const chinaHours = () => settings().chinaTime && !isHere(CHINA, new Date());
 export async function start(members) {
   const { code } = await send('/api/start', {});
   keep('code', code);
@@ -330,6 +343,9 @@ export function eventsByDay(day = today()) {
       const first = keyOf(start);
       place({ key: `${cal.id} ${i}`, day: first, title: e.t, allDay, start, end, people: current([cal.person]), place: e.p, note: '', calendar: cal.name }, first, keyOf(new Date(Math.max(start.getTime(), end.getTime() - 1))));
     }
+  }
+  for (const h of holidays(from, to, settings())) {
+    place({ key: `${h.first} ${h.title}`, day: h.first, title: h.title, allDay: true, start: fromKey(h.first), end: fromKey(addDays(h.last, 1)), people: [], holiday: h }, h.first, h.last);
   }
   for (const events of days.values()) events.sort((a, b) => b.allDay - a.allDay || a.start - b.start || a.title.localeCompare(b.title));
   indexed.push({ version, from, days });

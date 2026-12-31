@@ -37,9 +37,14 @@ That takes about 20 minutes. To run a single test, use `node run.js t17.js`. Tes
 | `t20.js` | Moving photos off servers that were set up before December 30, 2026 |
 | `t21.js` | Daily cleanup, old devices, weekly cookie renewal and automatic rejoining |
 | `t22.js` | Events past midnight, far away, or of someone who was removed |
+| `t23.js` | US and China holidays, China's days off and the second clock |
 | `stress.js` | Many changes at once, and reloading just after adding an item |
 
 `t11.js` and `t18.js` ask the real town and map services. `zip-check.js` downloads the GeoNames list the first time. These checks need internet.
+
+## Every November
+
+China announces its days off for the next year on [www.gov.cn](https://www.gov.cn). Add a line for them to `CHINA_OFF` in `public/holidays.js`. Without it, Roost still shows the holidays themselves, just not the days around them.
 
 ## Tools
 

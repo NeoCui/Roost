@@ -16,8 +16,8 @@ const devices = {
 };
 
 const problems = [];
-async function device(browser, kind, { home = true, storageState } = {}) {
-  const context = await browser.newContext({ ...devices[kind], locale: 'en-US', timezoneId: 'America/Los_Angeles', storageState });
+async function device(browser, kind, { home = true, zone = 'America/Los_Angeles', storageState } = {}) {
+  const context = await browser.newContext({ ...devices[kind], locale: 'en-US', timezoneId: zone, storageState });
   if (kind !== 'desk') {
     await context.addInitScript((standalone) => {
       Object.defineProperty(navigator, 'standalone', { get: () => standalone });
@@ -35,5 +35,7 @@ const outside = (page, answers) => page.context().addInitScript((answers) => {
   const real = window.fetch; window.__outside = [];
   window.fetch = (url, options) => { const hit = answers.find(([a]) => new RegExp(a).test(String(url))); if (!hit) return real.call(window, url, options); window.__outside.push(String(url)); return Promise.resolve(new Response(JSON.stringify(hit[1]), { status: 200, headers: { 'content-type': 'application/json' } })); };
 }, answers);
+// Opening a page in the half second in which an update restarts it can hang. Opening it once more always works.
+const visit = (page, url) => page.goto(url, { timeout: 10000 }).catch(() => page.goto(url));
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
-module.exports = { devices, outside, webkit, chromium, URL_, device, shot, problems, SHOTS };
+module.exports = { devices, outside, webkit, chromium, URL_, device, shot, problems, visit, SHOTS };

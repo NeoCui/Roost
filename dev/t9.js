@@ -26,7 +26,7 @@ const fs = require('fs');
     const titles = (who) => wall.locator(`.lane:has-text("${who}") .ev strong`).allTextContents();
     assert.deepEqual(await titles('Dad'), ['Pick up cake', 'Call plumber', 'Book club']);
     assert.deepEqual(await titles('Mom'), ['Dentist', 'Book club']);
-    assert.deepEqual(await titles('Everyone'), ['Ski trip', 'Movie night']);
+    assert.deepEqual(await titles('Everyone'), ['Ski trip', 'New Year\u2019s Day', 'Movie night']);
     console.log('  ok Day shows the right lanes with', big ? 'large' : 'normal', 'text');
   }
   console.log(problems.filter((p) => !/style-src/.test(p)).join('\n') || 'no problems');

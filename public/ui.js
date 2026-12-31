@@ -1,5 +1,6 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
-import { people, settings } from './store.js';
+import { otherClock, people, settings } from './store.js';
+import { clock, say, textIn } from './time.js';
 import { ANIMALS, animalOf } from './animals.js';
 
 const COLORS = [
@@ -49,6 +50,7 @@ const PATHS = {
   tick: 'm5 12.500 4.500 4.500L19 7.500',
   bin: 'M5 7h14M10 7V4.500h4V7m-7 0 .8 12.500h8.400L17 7M10.500 11v5m3-5v5',
   recent: 'M12 8v4.500l3 2M4.500 12a7.500 7.500 0 1 0 2.600-5.700M4.500 4.500v3.500H8',
+  globe: 'M12 3.500a8.500 8.500 0 1 0 .001 0ZM3.500 12h17M12 3.500c-5 4.500-5 12.500 0 17 5-4.500 5-12.500 0-17Z',
   pin: 'M12 21s-6.500-5.800-6.500-11a6.500 6.500 0 0 1 13 0c0 5.200-6.500 11-6.500 11Zm0-8.500a2.500 2.500 0 1 0-.001 0',
   repeat: 'M5 11V9.500A3.500 3.500 0 0 1 8.500 6H18m-3-3 3 3-3 3m4 4v1.500a3.500 3.500 0 0 1-3.500 3.500H6m3 3-3-3 3-3',
   offline: 'M4 4l16 16M8.500 8.200A7 7 0 0 0 5 14.500h.200A3.500 3.500 0 0 0 8 18h9.500M10.500 7.200a6 6 0 0 1 8 5.300 3 3 0 0 1 1.800 4.800',
@@ -73,6 +75,22 @@ export const skyIcon = (code, day = true) => {
   if (code >= 95) return 'storm';
   return (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'snow' : 'rain';
 };
+
+// Drawn here, because Windows has no flags among its emoji.
+const FLAGS = {
+  us: { name: 'US', art: () => html`<path fill="#fff" d="M0 0h30v20H0z" /><path fill="#c5283d" d="M0 0h30v2.900H0zM0 5.700h30v2.900H0zM0 11.400h30v2.900H0zM0 17.100h30V20H0z" /><path fill="#2a3b78" d="M0 0h14v11.400H0z" /><path stroke="#fff" stroke-width="1.800" stroke-linecap="round" d="M2.600 2.400h.01M7 2.400h.01M11.400 2.400h.01M4.800 5.700h.01M9.200 5.700h.01M2.600 9h.01M7 9h.01M11.400 9h.01" />` },
+  china: { name: 'China', art: () => html`<path fill="#de2910" d="M0 0h30v20H0z" /><path fill="#ffde00" d="m6.200 2.400 2.350 7.240-6.150-4.480H10L3.850 9.640Z" /><path stroke="#ffde00" stroke-width="2" stroke-linecap="round" d="M12.400 2.600h.01M14.600 5h.01M14.600 8h.01M12.400 10.400h.01" />` },
+};
+export const Flags = ({ of }) => html`<span class="flags" role="img" aria-label=${of.map((c) => FLAGS[c].name).join(' and ')}>${of.map((c) => html`<svg key=${c} viewBox="0 0 30 20">${FLAGS[c].art()}</svg>`)}</span>`;
+
+/** The time on the second clock, such as "China 8:12 AM Wed". */
+export function OtherClock({ now }) {
+  const other = otherClock(now);
+  if (!other) return null;
+  const there = textIn(other.zone, now);
+  const { time, half } = clock(there, settings().hour24);
+  return html`<span class="other">${other.name} <b>${time} ${half}</b> ${say(there.slice(0, 10), { weekday: 'short' })}</span>`;
+}
 
 /** A family member's animal, on a spot in their color. "bare" leaves the spot out, as on the wire. */
 export const Animal = ({ who, size, singing, bare }) => html`

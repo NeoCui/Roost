@@ -1,6 +1,7 @@
 import { html, useEffect, useRef } from './vendor/preact-htm.js';
 import { photos, settings } from './store.js';
 import { clock, say } from './time.js';
+import { OtherClock } from './ui.js';
 
 const SLIDE = 12000;
 
@@ -11,7 +12,7 @@ export const isNight = (now, { nightFrom, nightTo }) => {
 
 const Clock = ({ now }) => {
   const { time, half } = clock(now, settings().hour24);
-  return html`<p class="big-clock"><b>${time}</b>${half && html`<small>${half}</small>`}<span>${say(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span></p>`;
+  return html`<p class="big-clock"><b>${time}</b>${half && html`<small>${half}</small>`}<span>${say(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span><${OtherClock} now=${now} /></p>`;
 };
 
 export const Night = ({ now, onWake }) => html`<button class="rest night" aria-label="Wake the screen" onClick=${onWake}><${Clock} now=${now} /></button>`;

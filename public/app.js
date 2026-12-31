@@ -1,7 +1,7 @@
 import { html, render, useEffect, useRef, useState } from './vendor/preact-htm.js';
 import { get, openStore, people, photos, settings, store, watch } from './store.js';
 import { clock, say, today } from './time.js';
-import { Icon, PinPad, Sheet, Wire, checkPin, isHomeScreen, isIos, isLocked, lockNow, skyIcon } from './ui.js';
+import { Icon, OtherClock, PinPad, Sheet, Wire, checkPin, isHomeScreen, isIos, isLocked, lockNow, skyIcon } from './ui.js';
 import { Calendar } from './calendar.js';
 import { Chores, Lists, Meals, Photos, Stars } from './home.js';
 import { Night, Slideshow, isNight } from './rest.js';
@@ -76,7 +76,7 @@ function Header({ now, picked, setPicked, onTown }) {
   };
   return html`
     <header class="head">
-      <p class="time"><b>${time}</b><small>${half}</small></p>
+      <div class="clocks"><p class="time"><b>${time}</b><small>${half}</small></p><${OtherClock} now=${now} /></div>
       <p class="date"><b>${say(now, { weekday: 'long' })}</b>${say(now, { month: 'long', day: 'numeric' })}</p>
       ${w && html`<p class="weather"><${Icon} name=${skyIcon(w.code, w.day)} size=${34} /><b>${w.now}°</b>${d && html`<small>${d.hi}° / ${d.lo}°</small>`}</p>`}
       ${!w && !settings().place && html`<button class="btn soft small" onClick=${onTown}><${Icon} name="cloud" />Add weather</button>`}

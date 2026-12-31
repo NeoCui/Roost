@@ -1,7 +1,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
-import { all, eventsByDay, findPlaces, get, newId, people, put, remove, saveDevice, settings, store } from './store.js';
-import { addDays, addMonths, choreIsDue, daysBetween, fromKey, keyOf, localDate, localText, monthStart, say, timeText, today, weekStart } from './time.js';
-import { Animal, Choice, Field, Icon, People, Sheet, Switch, skyIcon, tint, tintFor } from './ui.js';
+import { CHINA, all, chinaHours, eventsByDay, findPlaces, get, newId, people, put, remove, saveDevice, settings, store } from './store.js';
+import { addDays, addMonths, choreIsDue, daysBetween, fromKey, keyOf, localDate, localText, monthStart, say, textIn, timeText, today, weekStart } from './time.js';
+import { Animal, Choice, Field, Flags, Icon, People, Sheet, Switch, skyIcon, tint, tintFor } from './ui.js';
 
 const REPEATS = [['none', 'Never'], ['day', 'Every day'], ['week', 'Every week'], ['2week', 'Every 2 weeks'], ['month', 'Every month'], ['year', 'Every year']];
 export const SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
@@ -11,6 +11,12 @@ const when = (e, k, hour24) => {
   if (keyOf(e.start) === k) return timeText(e.start, hour24);
   return keyOf(e.end) === k ? `to ${timeText(e.end, hour24)}` : 'all day';
 };
+/** Such as "Tuesday, 10 PM to Wed 1:30 AM", with "at" turning a moment into the text of a clock. */
+const hoursOn = (at, { start, end }, day, hour24) => {
+  const [from, to, last] = [start, end, new Date(end - 1)].map(at);
+  return `${say(from.slice(0, 10), day)}, ${timeText(from, hour24)} to ${from.slice(0, 10) === last.slice(0, 10) ? '' : `${say(to.slice(0, 10), { weekday: 'short' })} `}${timeText(to, hour24)}`;
+};
+const inChina = (date) => textIn(CHINA, date);
 
 /** Past events fade, and whatever is going on right now gets an outline. */
 const moment = (e, now = new Date()) => (e.end <= now ? 'past' : !e.allDay && e.start <= now ? 'live' : '');
@@ -19,6 +25,13 @@ const Flock = ({ e, size }) => e.people.length > 1 && html`<span class="flock">$
 function Card({ e, day, open }) {
   const state = moment(e);
   const time = when(e, day, settings().hour24);
+  if (e.holiday) {
+    const { of, last } = e.holiday;
+    return html`
+      <button class=${`ev holiday ${state}`} onClick=${() => open(() => html`<${Details} e=${e} open=${open} />`)}>
+        <${Flags} of=${of} /> <strong>${e.title}</strong>${last > e.day && html` <small>to ${say(last, { weekday: 'short', month: 'short', day: 'numeric' })}</small>`}
+      </button>`;
+  }
   return html`
     <button class=${`ev ${e.allDay ? 'all' : ''} ${state}`} style=${tintFor(e.people)} onClick=${() => open(() => html`<${Details} e=${e} open=${open} />`)}>
       ${time && html`<time>${state === 'live' ? 'Now' : time}</time>`}
@@ -150,7 +163,7 @@ function WeekHours({ days, find, open, go }) {
           <div class="cols bars" style=${`grid-template-rows:repeat(${Math.max(...long.map((b) => b.lane)) + 1},auto)`}>
             <small>All day</small>
             ${days.map((day, i) => html`<i key=${day} class=${dayState(day)} style=${`grid-column:${i + 2}`}></i>`)}
-            ${long.map(({ e, from, to, lane }) => html`<button key=${e.key} class=${`bar ${moment(e)}`} style=${`${tintFor(e.people)};grid-area:${lane + 1}/${from + 2}/auto/span ${to - from}`} onClick=${() => show(e)}><span>${e.title}</span><${Flock} e=${e} size=${18} /></button>`)}
+            ${long.map(({ e, from, to, lane }) => html`<button key=${e.key} class=${`bar ${e.holiday ? 'holiday' : ''} ${moment(e)}`} style=${`${tintFor(e.people)};grid-area:${lane + 1}/${from + 2}/auto/span ${to - from}`} onClick=${() => show(e)}><span>${e.holiday && html`<${Flags} of=${e.holiday.of} /> `}${e.title}</span><${Flock} e=${e} size=${18} /></button>`)}
           </div>`}
       </div>
       <div class="cols body" ref=${grid}>
@@ -199,19 +212,24 @@ function Month({ day, find, go }) {
     <div class="month" style=${`--weeks:${weeks}`}>
       ${cells.slice(0, 7).map((k) => html`<span class="name">${say(k, { weekday: 'short' })}</span>`)}
       ${cells.map((k) => {
-        const events = find(k);
+        const named = find(k).filter((e) => e.holiday);
+        const events = find(k).filter((e) => !e.holiday);
+        const most = named.length ? 2 : 3;
         return html`
-          <button key=${k} class=${`cell ${k.slice(0, 7) === day.slice(0, 7) ? '' : 'other'} ${k === today() ? 'today' : ''}`} aria-label=${`${say(k, { month: 'long', day: 'numeric' })}, ${events.length} ${events.length === 1 ? 'event' : 'events'}`} onClick=${() => go({ mode: 'day', day: k })}>
-            <b>${fromKey(k).getDate()}</b>
-            ${events.slice(0, events.length > 3 ? 2 : 3).map((e) => html`<span class=${`line ${e.allDay ? 'all' : ''}`} style=${tintFor(e.people)}>${e.title}</span>`)}
-            ${events.length > 3 && html`<span class="rest-count">${events.length - 2} more</span>`}
+          <button key=${k} class=${`cell ${k.slice(0, 7) === day.slice(0, 7) ? '' : 'other'} ${k === today() ? 'today' : ''}`} aria-label=${`${[say(k, { month: 'long', day: 'numeric' }), ...named.map((e) => e.title)].join(', ')}, ${events.length} ${events.length === 1 ? 'event' : 'events'}`} onClick=${() => go({ mode: 'day', day: k })}>
+            <span class="num"><b>${fromKey(k).getDate()}</b>${named.length > 0 && html`<${Flags} of=${['us', 'china'].filter((c) => named.some((e) => e.holiday.of.includes(c)))} />`}</span>
+            ${named.length > 0 && html`<small class=${named.every((e) => e.holiday.rest) ? 'soft' : ''}>${named.map((e) => e.title).join(', ')}</small>`}
+            ${events.slice(0, events.length > most ? most - 1 : most).map((e) => html`<span class=${`line ${e.allDay ? 'all' : ''}`} style=${tintFor(e.people)}>${e.title}</span>`)}
+            ${events.length > most && html`<span class="rest-count">${events.length - most + 1} more</span>`}
           </button>`;
       })}
     </div>`;
 }
 
 function Schedule({ day, find, open }) {
-  const days = Array.from({ length: 60 }, (_, i) => addDays(day, i)).map((k) => [k, find(k)]).filter(([, events]) => events.length);
+  // A break of many days is listed once.
+  const list = (k) => find(k).filter((e) => !e.holiday || e.day === k || k === day);
+  const days = Array.from({ length: 60 }, (_, i) => addDays(day, i)).map((k) => [k, list(k)]).filter(([, events]) => events.length);
   if (!days.length) return html`<p class="empty">Nothing is planned for the next two months. Tap <b>Event</b> to add something.</p>`;
   return html`
     <div class="agenda">
@@ -272,7 +290,8 @@ function Details({ e, open }) {
   const lastDay = keyOf(new Date(e.end.getTime() - 1));
   const text = e.allDay
     ? keyOf(e.start) === lastDay ? say(e.start, long) : `${say(e.start, long)} to ${say(lastDay, long)}`
-    : `${say(e.start, long)}, ${timeText(e.start, hour24)} to ${keyOf(e.start) === lastDay ? '' : `${say(e.end, { weekday: 'short' })} `}${timeText(e.end, hour24)}`;
+    : hoursOn(localText, e, long, hour24);
+  const { of, off, around = [] } = e.holiday ?? {};
   const who = people().filter((p) => e.people.includes(p.id));
   const close = () => open(null);
   return html`
@@ -281,11 +300,14 @@ function Details({ e, open }) {
       <button class="btn" onClick=${() => open(() => html`<${EventForm} id=${e.own} open=${open} />`)}><${Icon} name="edit" />Change</button>`}>
       <ul class="facts">
         <li><${Icon} name="calendar" />${text}</li>
+        ${!e.allDay && chinaHours() && html`<li><${Icon} name="globe" />China: ${hoursOn(inChina, e, long, hour24)}</li>`}
+        ${of && html`<li><${Flags} of=${of} />${off ? 'Public holiday' : 'Celebrated'} in ${of.map((c) => ({ us: 'the US', china: 'China' })[c]).join(' and ')}</li>`}
         ${e.repeat && e.repeat !== 'none' && html`<li><${Icon} name="repeat" />${REPEATS.find(([v]) => v === e.repeat)?.[1]}</li>`}
         ${e.place && html`<li><${Icon} name="pin" />${e.place}</li>`}
         ${who.map((p) => html`<li><${Animal} who=${p} size=${34} />${p.name}</li>`)}
       </ul>
       ${e.note && html`<p class="note">${e.note}</p>`}
+      ${around[0] !== around[1] && html`<p class="hint">China is off from ${say(around[0], long)} to ${say(around[1], long)}.</p>`}
       ${e.calendar && html`<p class="hint">From the ${e.calendar} calendar. Change it there and Roost follows within about ten minutes.</p>`}
     <//>`;
 }
@@ -414,6 +436,7 @@ function EventForm({ id, day, hour, open }) {
             : html`<${Field} label="Starts"><input type="time" required value=${from} onInput=${(e) => e.target.value && moveStart(`${date}T${e.target.value}`)} /><//>
                 <${Field} label="Ends"><input type="time" required value=${to} onInput=${(e) => e.target.value && change({ end: `${e.target.value < from ? addDays(date, 1) : date}T${e.target.value}` })} /><//>`}
         </div>
+        ${!f.allDay && chinaHours() && html`<p class="hint">China: ${hoursOn(inChina, { start: localDate(f.start), end: localDate(f.end) }, { weekday: 'long' }, settings().hour24)}</p>`}
         <div class="row">
           <${Field} label="Repeats"><select value=${f.repeat} onChange=${(e) => change({ repeat: e.target.value })}>${REPEATS.map(([v, name]) => html`<option value=${v} selected=${v === f.repeat}>${name}</option>`)}</select><//>
           ${f.repeat !== 'none' && html`<${Field} label="Until (optional)"><input type="date" min=${date} value=${f.until} onInput=${(e) => change({ until: e.target.value })} /><//>`}

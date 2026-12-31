@@ -1,5 +1,5 @@
 // Updates a device from an older version (see makeOlder in run.js) to this one.
-const { webkit, chromium, device, problems } = require('./kit');
+const { webkit, chromium, device, problems, visit } = require('./kit');
 const http = require('http'); const fs = require('fs'); const path = require('path'); const assert = require('assert');
 const NEW = path.join(__dirname, '..', 'public'); const OLD = path.join(__dirname, 'older', 'public');
 const URL_ = 'http://127.0.0.1:8797';
@@ -34,7 +34,7 @@ const version = (d) => fs.readFileSync(path.join(d, 'sw.js'), 'utf8').match(/roo
     assert.equal(await running(), version(OLD));
     assert(await runs(OLD)); const before = await family();
     from = NEW;
-    await p.goto('about:blank'); await p.goto(URL_); const t0 = Date.now(); let done = false; for (let i = 0; i < 160 && !done; i++) { if (i === 80) await p.goto(URL_); /* Edge sometimes keeps the old one until the next opening */ await p.waitForTimeout(200); done = await runs(NEW); }
+    await p.goto('about:blank'); await visit(p, URL_); const t0 = Date.now(); let done = false; for (let i = 0; i < 160 && !done; i++) { if (i === 80) await visit(p, URL_); /* Edge sometimes keeps the old one until the next opening */ await p.waitForTimeout(200); done = await runs(NEW); }
     assert(done, 'still running the old version'); console.log(`    new version running after ${((Date.now() - t0) / 1000).toFixed(1)} s`); await p.waitForSelector('.week');
     assert.equal(await running(), version(NEW));
     assert.equal((await p.evaluate(async () => (await fetch('/rest.js')).text())).replace(/\r/g, ''), fs.readFileSync(path.join(NEW, 'rest.js'), 'utf8').replace(/\r/g, ''));
