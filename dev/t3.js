@@ -1,7 +1,6 @@
 const { webkit, URL_, device, outside, shot, problems, SHOTS } = require('./kit');
 const { clockAt } = require('./t2');
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
 const AT = '2026-12-29T15:40:00-08:00';
 const ok = (name) => console.log('  ok', name);
@@ -29,7 +28,6 @@ async function picture(browser, file, w, h, a, b, c) {
   await wall.goto(URL_);
   await wall.waitForSelector('.week');
 
-  if (!process.argv.includes('--from-photos')) {
   console.log('settings');
   await wall.click('nav >> text=Settings');
   await wall.waitForSelector('.settings');
@@ -60,6 +58,34 @@ async function picture(browser, file, w, h, a, b, c) {
   await wall.waitForSelector('.rows >> text=Work');
   await connect('Birthdays', `${FEEDS}/moved.ics`);
   await wall.waitForSelector('.rows >> text=Birthdays'); ok('three calendars, one through a redirect');
+  // An old iPad needs a while to read a big calendar. Here that keeps two answers on their way at once.
+  await wall.evaluate(() => { const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m) { setTimeout(() => post.call(this, m), 1000); }; window.quickAgain = () => { Worker.prototype.postMessage = post; }; });
+  await connect('Slow', `${FEEDS}/slow.ics`);
+  const reading = () => wall.evaluate(async () => Object.values((await import('/store.js')).store.feeds).some((f) => !f.at && !f.error));
+  while (!(await reading())) await wall.waitForTimeout(50);
+  await wall.waitForTimeout(300);
+  await wall.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // as when someone comes back from another app
+  await wall.waitForSelector('.sheet', { state: 'detached', timeout: 8000 }); ok('two refreshes at once don\u2019t leave the form waiting');
+  await wall.evaluate(() => window.quickAgain());
+  await connect('Slow too', `${FEEDS}/slow.ics`);
+  await wall.click('.sheet >> text=Cancel');
+  await wall.click('.part .btn >> text=Person');
+  await wall.fill('#person input', 'Grandma');
+  await wall.waitForSelector('.rows >> text=Slow too', { timeout: 8000 });
+  await wall.waitForTimeout(2500);
+  assert.equal(await wall.inputValue('#person input'), 'Grandma'); ok('a calendar that finishes late doesn\u2019t close another form');
+  await wall.click('[aria-label=Close]');
+  await wall.click('.part .rows >> text=Slow too');
+  await wall.fill('[placeholder=School]', 'Soccer club');
+  await wall.click('.sheet footer >> text=Save');
+  await wall.waitForSelector('.sheet', { state: 'detached' });
+  for (const name of ['Soccer club', 'Slow']) {
+    await wall.click(`.part .rows >> text="${name}"`);
+    await wall.click('.sheet >> text=Remove');
+    await wall.click('.sheet .btn.danger');
+    await wall.waitForSelector(`.part .rows >> text="${name}"`, { state: 'detached' });
+  }
+  ok('calendars can be renamed and removed');
   await wall.waitForTimeout(500);
   await shot(wall, '21-settings');
   const leaked = await wall.evaluate(async () => (await (await fetch('/api/sync', { method: 'POST', body: JSON.stringify({ since: 0, ops: [] }) })).text()).includes('.ics'));
@@ -73,6 +99,8 @@ async function picture(browser, file, w, h, a, b, c) {
   const column = (n) => wall.evaluate((n) => { const head = document.querySelectorAll('.heads .top')[n].getBoundingClientRect(), mid = (head.left + head.right) / 2; return [...[...document.querySelectorAll('.bar')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < mid && r.right > mid; }).map((b) => b.innerText.trim()), ...[...document.querySelectorAll('.hours .day')[n].querySelectorAll('.timed')].map((t) => t.getAttribute('aria-label'))].join(' | '); }, n);
   const tue = await column(2), wed = await column(3), thu = await column(4), fri = await column(5), sat = await column(6), mon = await column(1);
   console.log('   ', [mon, tue, wed, thu, fri, sat].join('\n    '));
+  assert(/Local dinner, 7 PM/.test(tue)); ok('a time without a zone stays local');
+  assert(/2027-01-02, 7 PM/.test(tue)); ok('an odd title doesn\u2019t break the calendar');
   assert(/Team stand-up, 8:30 AM/.test(tue)); ok('Outlook time zone name');
   assert(/Call with Grandma[^|]*, 3 PM/.test(wed)); ok('New York 6pm is 3pm here');
   assert(/Piano lesson \(moved later\), 5:30 PM/.test(wed) && !/Piano[^|]*, 4 PM/.test(wed)); ok('moved lesson replaces the usual one');
@@ -103,7 +131,6 @@ async function picture(browser, file, w, h, a, b, c) {
   await shot(wall, '26-filtered');
   await wall.click('.wire .perch >> text=Lily');
 
-  }
   console.log('photos');
   const files = [];
   for (const [i, a] of [[3000, 2000, '#f6b26b', '#f9e3b4', '#2f7f7a'], [2000, 3000, '#7fb7e6', '#e8f3fb', '#4a8a55'], [2400, 1600, '#c79ad9', '#f7d9e6', '#5b5aa8']].entries()) {
@@ -139,7 +166,16 @@ async function picture(browser, file, w, h, a, b, c) {
 
   console.log('left alone');
   await wall.click('nav >> text=Lists');
-  await wall.evaluate(() => (window.__skip += 6 * 60000));
+  const advance = (minutes) => wall.evaluate(async (minutes) => {
+    window.__skip += minutes * 60000;
+    (await import('/store.js')).saveDevice({}); // looks at the clock again
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }, minutes);
+  await advance(2.25);
+  assert(await wall.isVisible('.quick'));
+  await advance(1);
+  assert(await wall.isVisible('.week') && !(await wall.isVisible('.rest'))); ok('returns after three idle minutes, not two');
+  await advance(2.75);
   await wall.waitForSelector('.rest.slides img', { timeout: 15000 });
   await wall.waitForTimeout(2200);
   await shot(wall, '30-slideshow'); ok('photos after five minutes');
@@ -152,8 +188,12 @@ async function picture(browser, file, w, h, a, b, c) {
   await wall.waitForSelector('.rest.night', { timeout: 15000 });
   await shot(wall, '31-night'); ok('dark at night');
   await wall.click('.rest');
-  await wall.waitForTimeout(400);
+  await wall.waitForSelector('.rest', { state: 'detached' });
   await shot(wall, '32-evening-dark'); ok('tap wakes it');
+  await advance(240);
+  assert(await wall.isVisible('.rest.night'));
+  await advance(240);
+  assert(await wall.isVisible('.rest.slides')); ok('the screen stays dark past midnight and wakes after six');
   await wall.context().storageState({ path: __dirname + '/wall.json' });
   console.log('weather calls:', await wall.evaluate(() => window.__outside.length));
   console.log('problems:', problems.filter((p) => !/style-src/.test(p)).join('\n') || 'none');

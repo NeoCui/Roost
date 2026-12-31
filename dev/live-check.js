@@ -18,7 +18,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const wall = await device(browser, 'wall');
   const failed = []; wall.on('response', (r) => r.status() >= 400 && failed.push(r.status() + ' ' + r.url()));
   await wall.goto(site); await wall.waitForSelector('text=Join your family'); await wall.waitForTimeout(2500);
-  const shown = await wall.evaluate(async () => { const m = await import('/animals.js'); const names = (m.ANIMALS ?? Object.values(m).find(Array.isArray)).map((a) => (Array.isArray(a) ? a[0] : a.id ?? a)); const ok = await Promise.all(names.map((n) => new Promise((d) => { const i = new Image(); i.onload = () => d(i.naturalWidth === 256); i.onerror = () => d(false); i.src = `/animals/${n}.webp`; }))); return { names: names.length, ok: ok.filter(Boolean).length }; });
+  const shown = await wall.evaluate(async () => { const m = await import('/animals.js'); const names = m.ANIMALS.map(([id]) => id); const ok = await Promise.all(names.map((n) => new Promise((d) => { const i = new Image(); i.onload = () => d(i.naturalWidth === 256); i.onerror = () => d(false); i.src = `/animals/${n}.webp`; }))); return { names: names.length, ok: ok.filter(Boolean).length }; });
   console.log('animals that load on the live site in Safari 15:', `${shown.ok} of ${shown.names}`);
   console.log('kept for offline use:', await wall.evaluate(async () => { const n = (await caches.keys()).find((k) => k.startsWith('roost-app')); return n + ', ' + (await (await caches.open(n)).keys()).length + ' files'; }));
   await wall.screenshot({ path: 'shots/live.png' });

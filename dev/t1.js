@@ -1,4 +1,5 @@
 const { webkit, URL_, device, shot, problems } = require('./kit');
+const assert = require('assert');
 const fs = require('fs');
 (async () => {
   const browser = await webkit.launch();
@@ -34,13 +35,17 @@ const fs = require('fs');
   await safari.goto(`${URL_}/#join=${code.replace(/-/g, '')}`);
   await safari.waitForSelector('.steps');
   await shot(safari, '05-ipad-safari-steps');
-  console.log('address kept:', safari.url());
+  assert.equal(new URL(safari.url()).hash, `#join=${code.replace(/-/g, '')}`);
+  assert.equal(await safari.locator('link[rel=manifest]').count(), 0);
+  console.log('  ok Safari keeps the join address for the Home Screen');
   const wall = await device(browser, 'wall');
   await wall.goto(safari.url());
   await wall.waitForSelector('.week');
   await wall.waitForTimeout(500);
   await shot(wall, '06-wall-week');
-  console.log('address after joining:', wall.url());
+  assert.equal(new URL(wall.url()).hash, '');
+  assert.deepEqual(await wall.locator('.wire .who').allTextContents(), ['Dad', 'Mom', 'Lily', 'Max']);
+  console.log('  ok the icon joins the right family and clears the address');
   await wall.context().storageState({ path: __dirname + '/wall.json' });
   console.log('problems:', problems.length ? '\n' + problems.join('\n') : 'none');
   await browser.close();

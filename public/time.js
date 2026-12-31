@@ -56,7 +56,7 @@ const step = {
 };
 const length = { day: 1, week: 7, '2week': 14, month: 31, year: 366 };
 
-/** The days in [from, to) on which one of the family's own events starts. */
+/** The start days of one of the family's own events, for every time it falls between from and to. */
 export function startDays(event, from, to) {
   const first = event.start.slice(0, 10);
   const span = Math.max(0, daysBetween(first, event.end.slice(0, 10)));

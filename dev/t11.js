@@ -80,9 +80,11 @@ const settled = async (page, text) => { await page.fill('.sheet input', text); a
   ok('the right town is in the first three every time');
   const asked0 = Date.now(); await wall.fill('.sheet input', '00000'); await wall.waitForSelector('text=No town has that ZIP code', { timeout: 15000 }); console.log(`    the answer for 00000 took ${((Date.now() - asked0) / 1000).toFixed(1)} s`); assert.deepEqual(await towns(wall), []); ok('a ZIP code that doesn\u2019t exist is explained');
   await settled(wall, '9802'); assert.equal(await wall.locator('text=/^No town/').count(), 0); ok('no error while someone is still typing the digits');
-  await settled(wall, 'Redm');
+  await wall.fill('.sheet input', 'Redm');
+  const redmond = '.rows button:has-text("Redmond"):has-text("Washington")';
+  await wall.waitForSelector(redmond);
   await shot(wall, '80-town-suggestions');
-  await wall.click('.rows >> text=/^Washington/');
+  await wall.click(redmond);
   await wall.waitForSelector('text=Weather for Redmond');
   await wall.waitForSelector('.weather'); ok('picking one sets the weather');
 

@@ -27,9 +27,9 @@ function newCode() {
 const cleanCode = (code) => String(code ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 
 const readCookie = (request) => (request.headers.get('cookie') ?? '').match(/(?:^|;\s*)roost=([0-9a-f]{64})/)?.[1] ?? '';
-const cookieFor = (token, secure) => `roost=${token}; Path=/; Max-Age=${COOKIE_AGE}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
+const cookieFor = (token, secure, age = COOKIE_AGE) => `roost=${token}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
 
-/** Only public https addresses can be used as calendar links. */
+/** Only public https addresses can be used as calendar links. The tests also allow http. */
 function feedUrl(raw, allowHttp) {
   let url;
   try {
@@ -51,11 +51,13 @@ async function openFeed(raw, allowHttp) {
       url = feedUrl(new URL(res.headers.get('location'), url).href, allowHttp);
       continue;
     }
-    if (!res.ok || !res.body) throw new Error(`The calendar's server answered with error ${res.status}.`);
+    if (!res.ok || !res.body) throw new Error(`The calendar\u2019s server answered with error ${res.status}.`);
     return res;
   }
   throw new Error('That is not a calendar link Roost can use.');
 }
+
+const feedProblem = (e) => (e.name === 'TimeoutError' ? 'That calendar took too long to answer.' : e.message);
 
 /** Reads just enough of a feed to know that it is a calendar. */
 async function looksLikeCalendar(res) {
@@ -68,6 +70,39 @@ async function looksLikeCalendar(res) {
   }
   await reader.cancel();
   return text.replace(/^\uFEFF/, '').trimStart().startsWith('BEGIN:VCALENDAR');
+}
+
+const compact = (ms) => new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '');
+
+/** How far a time zone's clocks are ahead of UTC at a moment, in milliseconds. Null when there's no such zone. */
+function clocksIn(zone) {
+  if (!/^[\w+/-]+$/.test(zone ?? '')) return null;
+  try {
+    const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'medium' });
+    return (ms) => Date.parse(`${clock.format(ms).replace(' ', 'T')}Z`) - ms;
+  } catch {
+    return null;
+  }
+}
+
+/** A time zone's clock changes over nine years. Calendar apps want them spelled out. */
+function zoneLines(zone, ahead) {
+  const year = new Date().getUTCFullYear();
+  const offset = (ms) => `${ms < 0 ? '-' : '+'}${compact(Math.abs(ms)).slice(9, 13)}`;
+  const change = (at, from, to) => {
+    const kind = to > from ? 'DAYLIGHT' : 'STANDARD';
+    return [`BEGIN:${kind}`, `DTSTART:${compact(at + from)}`, `TZOFFSETFROM:${offset(from)}`, `TZOFFSETTO:${offset(to)}`, `END:${kind}`];
+  };
+  const start = Date.UTC(year - 5, 0, 1);
+  const lines = change(start, ahead(start), ahead(start));
+  for (let day = start; day < Date.UTC(year + 4, 0, 1); day += DAY) {
+    const from = ahead(day);
+    if (ahead(day + DAY) === from) continue;
+    let at = day;
+    while (ahead(at) === from) at += 900000;
+    lines.push(...change(at, from, ahead(at)));
+  }
+  return ['BEGIN:VTIMEZONE', `TZID:${zone}`, ...lines, 'END:VTIMEZONE'];
 }
 
 function capped(body, limit) {
@@ -103,22 +138,21 @@ export default {
         const res = await openFeed(link.url, env.ALLOW_HTTP_FEEDS === '1');
         return new Response(capped(res.body, MAX_FEED), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
       } catch (e) {
-        return fail(502, e.message);
+        return fail(502, feedProblem(e));
       }
     }
 
     if (url.pathname === '/api/calendar' && request.method === 'POST') {
+      if (!(await family.sessionOf(readCookie(request)))) return fail(401, 'Not signed in.');
       const body = await request.json().catch(() => null);
       if (!body) return fail(400, 'Bad request.');
       if (body.url) {
-        const signedIn = await family.isMember(readCookie(request));
-        if (!signedIn) return fail(401, 'Not signed in.');
         try {
           if (!(await looksLikeCalendar(await openFeed(body.url, env.ALLOW_HTTP_FEEDS === '1')))) {
             return fail(422, 'That link opened, but it isn\u2019t a calendar. Look for a link that ends in .ics.');
           }
         } catch (e) {
-          return fail(422, e.name === 'TimeoutError' ? 'That calendar took too long to answer.' : e.message);
+          return fail(422, feedProblem(e));
         }
       }
       return family.fetch(new Request(request.url, { method: 'POST', headers: request.headers, body: JSON.stringify(body) }));
@@ -140,6 +174,7 @@ export class Family extends DurableObject {
       CREATE TABLE IF NOT EXISTS link (id TEXT PRIMARY KEY, url TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS photo (id TEXT PRIMARY KEY, thumb BLOB NOT NULL, bytes BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS miss (ip TEXT, at INTEGER);
+      CREATE TABLE IF NOT EXISTS seen (edit TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
   }
 
@@ -155,6 +190,11 @@ export class Family extends DurableObject {
     return Number(this.meta('rev') ?? 0);
   }
 
+  /** Until the first record is saved, setting up can start over: the answer with the family code may have got lost. */
+  get started() {
+    return this.meta('code') !== null && this.rev > 0;
+  }
+
   put(id, kind, data) {
     const rev = this.rev + 1;
     this.setMeta('rev', rev);
@@ -164,13 +204,15 @@ export class Family extends DurableObject {
     );
   }
 
-  async isMember(token) {
-    if (!token) return false;
-    return this.sql.exec('SELECT 1 FROM session WHERE hash = ?', await sha256(token)).toArray().length > 0;
+  /** The name a signed-in device's session is stored under, or null. */
+  async sessionOf(token) {
+    if (!token) return null;
+    const hash = await sha256(token);
+    return this.sql.exec('SELECT 1 FROM session WHERE hash = ?', hash).toArray().length ? hash : null;
   }
 
   async linkFor(token, id) {
-    if (!(await this.isMember(token))) return { status: 401, error: 'Not signed in.' };
+    if (!(await this.sessionOf(token))) return { status: 401, error: 'Not signed in.' };
     const row = this.sql.exec('SELECT url FROM link WHERE id = ?', id).toArray()[0];
     return row ? { url: row.url } : { status: 404, error: 'That calendar was removed.' };
   }
@@ -190,14 +232,14 @@ export class Family extends DurableObject {
     if (share) return share[1] === this.meta('share') ? this.calendarFile() : fail(404, 'Not found.');
 
     if (route === 'GET /api/hello') {
-      return json({ started: this.meta('code') !== null, member: await this.isMember(readCookie(request)) });
+      return json({ started: this.started, member: (await this.sessionOf(readCookie(request))) !== null });
     }
 
     if (route === 'POST /api/start') {
-      if (this.meta('code') !== null) return fail(409, 'This Roost already belongs to a family. Enter its family code instead.');
       const code = newCode();
       const hash = await sha256(code);
-      if (this.meta('code') !== null) return fail(409, 'This Roost already belongs to a family. Enter its family code instead.');
+      if (this.started) return fail(409, 'This Roost already belongs to a family. Enter its family code instead.');
+      this.sql.exec('DELETE FROM session');
       this.setMeta('code', hash);
       this.setMeta('share', randomHex(20));
       return json({ code }, 201, { 'set-cookie': cookieFor(await this.signIn(), secure) });
@@ -205,13 +247,10 @@ export class Family extends DurableObject {
 
     if (route === 'POST /api/join') {
       const ip = request.headers.get('cf-connecting-ip') ?? 'local';
-      const since = Date.now() - 600000;
-      this.sql.exec('DELETE FROM miss WHERE at < ?', since);
-      const mine = this.sql.exec('SELECT COUNT(*) AS n FROM miss WHERE ip = ?', ip).one().n;
-      const all = this.sql.exec('SELECT COUNT(*) AS n FROM miss').one().n;
-      if (mine >= 10 || all >= 100) return fail(429, 'Too many tries. Wait ten minutes, then try again.');
-      const body = await request.json().catch(() => ({}));
-      if ((await sha256(cleanCode(body.code))) !== this.meta('code')) {
+      this.sql.exec('DELETE FROM miss WHERE at < ?', Date.now() - 600000);
+      if (this.sql.exec('SELECT COUNT(*) AS n FROM miss WHERE ip = ?', ip).one().n >= 10) return fail(429, 'Too many tries. Wait ten minutes, then try again.');
+      const body = await request.json().catch(() => null);
+      if ((await sha256(cleanCode(body?.code))) !== this.meta('code')) {
         this.sql.exec('INSERT INTO miss (ip, at) VALUES (?, ?)', ip, Date.now());
         return fail(401, 'That family code didn\u2019t work. Check it and try again.');
       }
@@ -219,13 +258,18 @@ export class Family extends DurableObject {
     }
 
     const token = readCookie(request);
-    if (!(await this.isMember(token))) return fail(401, 'Not signed in.');
+    const session = await this.sessionOf(token);
+    if (!session) return fail(401, 'Not signed in.');
 
-    if (route === 'POST /api/sync') return this.sync(request, token, secure);
+    if (route === 'POST /api/sync') return this.sync(request, token, session, secure);
     if (route === 'POST /api/calendar') return this.saveCalendar(await request.json());
-    if (route === 'POST /api/newcode') return this.replaceCode(token);
+    if (route === 'POST /api/newcode') return this.replaceCode(session);
+    if (route === 'POST /api/leave') {
+      this.sql.exec('DELETE FROM session WHERE hash = ?', session);
+      return json({ ok: true }, 200, { 'set-cookie': cookieFor('', secure, 0) });
+    }
 
-    // New photos stay on the wall screen. These routes are for the ones that older versions uploaded.
+    // New photos stay on the device they were added on. These routes are for the ones that older versions uploaded.
     const photo = url.pathname.match(/^\/api\/photos\/([0-9a-f]{32})$/);
     if (photo && request.method === 'GET') {
       const row = this.sql.exec(`SELECT ${url.searchParams.has('small') ? 'thumb' : 'bytes'} AS bytes FROM photo WHERE id = ?`, photo[1]).toArray()[0];
@@ -240,13 +284,15 @@ export class Family extends DurableObject {
     return fail(404, 'Not found.');
   }
 
-  async sync(request, token, secure) {
+  async sync(request, token, session, secure) {
     const body = await request.json().catch(() => null);
     if (!body || !Number.isInteger(body.since) || !Array.isArray(body.ops) || body.ops.length > 500) return fail(400, 'Bad request.');
     this.tidy();
     this.ctx.storage.transactionSync(() => {
       for (const op of body.ops) {
         if (!op || typeof op.id !== 'string' || !op.id || op.id.length > 140) continue;
+        // A device that never got the answer sends its change again. By then someone else may have changed the same thing.
+        if (op.edit && !this.sql.exec('INSERT INTO seen (edit, at) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING edit', String(op.edit).slice(0, 60), Date.now()).toArray().length) continue;
         if (op.kind === 'cal' && op.data === null) {
           this.sql.exec('DELETE FROM link WHERE id = ?', op.id);
           this.put(op.id, 'cal', null);
@@ -262,10 +308,9 @@ export class Family extends DurableObject {
       : this.sql.exec('SELECT id, kind, data FROM rec WHERE rev > ? ORDER BY rev', body.since).toArray();
 
     const headers = {};
-    const hash = await sha256(token);
-    const at = this.sql.exec('SELECT at FROM session WHERE hash = ?', hash).toArray()[0]?.at ?? 0;
+    const at = this.sql.exec('SELECT at FROM session WHERE hash = ?', session).toArray()[0]?.at ?? 0;
     if (Date.now() - at > 7 * DAY) {
-      this.sql.exec('UPDATE session SET at = ? WHERE hash = ?', Date.now(), hash);
+      this.sql.exec('UPDATE session SET at = ? WHERE hash = ?', Date.now(), session);
       headers['set-cookie'] = cookieFor(token, secure);
     }
     return json({ rev: this.rev, full, share: this.meta('share'), recs: rows.map((r) => ({ id: r.id, kind: r.kind, data: r.data === null ? null : JSON.parse(r.data) })) }, 200, headers);
@@ -287,13 +332,14 @@ export class Family extends DurableObject {
       }
       for (const [person, stars] of totals) {
         const old = this.sql.exec('SELECT data FROM rec WHERE id = ?', `bank:${person}`).toArray()[0]?.data;
-        this.put(`bank:${person}`, 'bank', { person, stars: (old ? JSON.parse(old).stars : 0) + stars });
+        this.put(`bank:${person}`, 'bank', { stars: (old ? JSON.parse(old).stars : 0) + stars });
       }
       const gone = this.sql.exec('SELECT MAX(rev) AS r FROM rec WHERE data IS NULL AND at < ?', Date.now() - 30 * DAY).one().r;
       if (gone) {
         this.sql.exec('DELETE FROM rec WHERE data IS NULL AND at < ?', Date.now() - 30 * DAY);
         this.setMeta('floor', Math.max(gone, Number(this.meta('floor') ?? 0)));
       }
+      this.sql.exec('DELETE FROM seen WHERE at < ?', Date.now() - 30 * DAY);
       this.sql.exec('DELETE FROM session WHERE at < ?', Date.now() - COOKIE_AGE * 1000);
     });
   }
@@ -310,11 +356,12 @@ export class Family extends DurableObject {
     return json({ id });
   }
 
-  async replaceCode(token) {
+  async replaceCode(session) {
     const code = newCode();
-    this.setMeta('code', await sha256(code));
+    const hash = await sha256(code);
+    this.setMeta('code', hash);
     this.setMeta('share', randomHex(20));
-    this.sql.exec('DELETE FROM session WHERE hash <> ?', await sha256(token));
+    this.sql.exec('DELETE FROM session WHERE hash <> ?', session);
     return json({ code });
   }
 
@@ -336,16 +383,23 @@ export class Family extends DurableObject {
       return Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(Number(first.slice(0, 4)) + i, 2, 0)).toISOString().slice(0, 10))
         .filter((k) => k > first && k.slice(8) < first.slice(8) && (!e.until || k <= e.until) && !e.skip?.includes(k));
     };
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Roost//Family board//EN', 'X-WR-CALNAME:Roost'];
+    // Without a time zone, some apps take these times for UTC.
+    const { zone } = JSON.parse(this.sql.exec("SELECT data FROM rec WHERE id = 'settings'").toArray()[0]?.data ?? '{}');
+    const ahead = clocksIn(zone);
+    const until = (day) => {
+      const end = Date.parse(`${day}T23:59:59Z`);
+      return ahead ? `${compact(end - ahead(end))}Z` : compact(end);
+    };
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Roost//Family board//EN', 'X-WR-CALNAME:Roost', ...(ahead ? [`X-WR-TIMEZONE:${zone}`, ...zoneLines(zone, ahead)] : [])];
     for (const row of this.sql.exec("SELECT id, data, at FROM rec WHERE kind = 'event' AND data IS NOT NULL").toArray()) {
       const e = JSON.parse(row.data);
       if (!/^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(e.start ?? '') || !/^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(e.end ?? '')) continue;
-      const time = (name, v) => (e.allDay ? `${name};VALUE=DATE:${stamp(v)}` : `${name}:${stamp(v)}00`);
+      const time = (name, v) => (e.allDay ? `${name};VALUE=DATE:${stamp(v)}` : `${name}${ahead ? `;TZID=${zone}` : ''}:${stamp(v)}00`);
       lines.push('BEGIN:VEVENT', `UID:${row.id}@roost`, `DTSTAMP:${new Date(row.at).toISOString().replace(/[-:]|\.\d+/g, '')}`, time('DTSTART', e.start), time('DTEND', e.end), `SUMMARY:${esc(e.title)}`);
       if (e.place) lines.push(`LOCATION:${esc(e.place)}`);
       if (e.note) lines.push(`DESCRIPTION:${esc(e.note)}`);
-      if (rules[e.repeat]) lines.push(`RRULE:${ruleFor(e)}${e.until ? `;UNTIL=${stamp(e.until)}${e.allDay ? '' : 'T235959'}` : ''}`);
-      const dated = (name, k) => (e.allDay ? `${name};VALUE=DATE:${stamp(k)}` : `${name}:${stamp(k)}T${stamp(e.start.slice(11))}00`);
+      if (rules[e.repeat]) lines.push(`RRULE:${ruleFor(e)}${e.until ? `;UNTIL=${e.allDay ? stamp(e.until) : until(e.until)}` : ''}`);
+      const dated = (name, k) => time(name, `${k}${e.start.slice(10)}`);
       for (const k of e.skip ?? []) lines.push(dated('EXDATE', k));
       for (const k of februaries(e)) lines.push(dated('RDATE', k));
       lines.push('END:VEVENT');

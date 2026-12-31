@@ -107,7 +107,7 @@ function read(text, from, to) {
       const after = new Date(start.year, start.month - 1, start.day + 1);
       e = `${after.getFullYear()}-${pad(after.getMonth() + 1)}-${pad(after.getDate())}`;
     }
-    found.set(`${event.uid} ${s}`, { t: event.summary || 'Busy', p: event.location || '', s, e });
+    found.set(`${event.uid} ${s}`, { t: String(event.summary || 'Busy'), p: String(event.location || ''), s, e });
   };
 
   for (const { main, changed } of groups.values()) {

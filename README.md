@@ -2,7 +2,7 @@
 
 A family wall calendar for an old iPad: calendar, chores, stars, meals, lists and photos. It's a web app that runs on your own free Cloudflare account, so there's no subscription.
 
-![Roost showing a family's week](dev/guide/edge-wall-week.png)
+![Roost showing a family's week](dev/guide/wall-week.png)
 
 ## What it does
 
@@ -16,15 +16,15 @@ Everyone in the family is one of 18 animals. Phones and PCs can open the same Ro
 
 ## Set it up
 
-You need a Windows PC with [Node.js](https://nodejs.org) 22.19 or newer. You can create the free Cloudflare account along the way.
+You need a Windows PC, [Node.js](https://nodejs.org) 22.19 or newer, and a [free Cloudflare account](https://dash.cloudflare.com/sign-up). Make the account first, and confirm the email they send.
 
 1. On GitHub, choose **Code**, then **Download ZIP**, and unzip it.
-2. Double-click `install.cmd`. On a Mac or Linux, run `node install.mjs` instead (not tested yet).
+2. Open the unzipped folder and double-click `install.cmd`. If Windows says it protected your PC, choose **More info**, then **Run anyway**. On a Mac or Linux, run `node install.mjs` instead (not tested yet).
 3. Follow the [setup guide](docs/Roost%20setup%20guide.pdf) to put Roost on the iPad.
 
 To update, get the new files and run `install.cmd` again. Your family's data stays.
 
-To remove Roost and all its data, run `npx wrangler delete` in this folder.
+To remove Roost, first choose **Remove Roost from this device** in Settings on each device. Then open this folder, type `cmd` in the address bar, press Enter and run `npx wrangler delete`. That also deletes everything stored online, and it can't be undone.
 
 ## What's in here
 

@@ -22,7 +22,7 @@ async function main() {
   await wall.goto(URL_);
   await wall.waitForSelector('.week');
 
-  if (!process.argv.includes('--from-chores')) {  console.log('events');
+  console.log('events');
   await wall.click('.tools >> text=Event');
   await wall.waitForSelector('#event');
   await shot(wall, '10-event-form');
@@ -66,7 +66,6 @@ async function main() {
   await wall.waitForSelector('.day >> text=Soccer'); ok('the rest stay');
   await wall.click('.move >> text=Today');
 
-  }
   console.log('chores');
   await wall.click('nav >> text=Chores');
   await wall.click('.tools .btn >> text=Chore');
@@ -92,7 +91,26 @@ async function main() {
   await wall.click('.lane:has-text("Lily") >> text=Homework');
   await wall.waitForTimeout(300);
   assert((await wall.textContent('.lane:has-text("Lily") .stars')).trim() === '3'); ok('stars add up: 1 + 2');
+  await wall.click('.lane:has-text("Lily") >> text=Homework');
+  await wall.waitForTimeout(300);
+  assert.equal((await wall.textContent('.lane:has-text("Lily") .stars')).trim(), '1');
+  await wall.click('.lane:has-text("Lily") >> text=Homework'); ok('unticking takes the stars back');
   await wall.click('.lane:has-text("Max") >> text=Make the bed');
+  await wall.click('.tools .btn >> text=Chore');
+  await wall.fill('[placeholder="Feed the cat"]', 'Library books');
+  await wall.click('.sheet .chip >> text=Mom');
+  await wall.click('.sheet .choice >> text=Once');
+  await wall.fill('#chore input[type=date]', '2026-12-30');
+  await wall.click('text=Save chore');
+  const books = () => wall.locator('.lane >> text=Library books').count();
+  await wall.waitForSelector('.sheet', { state: 'detached' });
+  assert.equal(await books(), 0);
+  await wall.click('[aria-label="Day after"]');
+  await wall.waitForSelector('.lane >> text=Library books');
+  await wall.click('[aria-label="Day after"]');
+  await wall.waitForTimeout(150);
+  assert.equal(await books(), 0); ok('a one-time chore shows on its day only');
+  await wall.click('.move >> text=Today');
   await shot(wall, '14-chores');
 
   console.log('rewards');
@@ -109,6 +127,14 @@ async function main() {
   await wall.click('.lane:has-text("Lily") >> text=Undo');
   await wall.waitForTimeout(150);
   assert((await wall.textContent('.lane:has-text("Lily") .total')).trim() === '3'); ok('undo gives them back');
+  await wall.click('.lane:has-text("Lily") .reward .plain');
+  await wall.fill('input[type=number]', '1');
+  await wall.click('text=Save reward');
+  await wall.waitForSelector('.lane:has-text("Lily") >> text=Use 1 star');
+  await wall.click('.lane:has-text("Lily") .reward .plain');
+  await wall.click('.sheet >> text=Delete');
+  await wall.click('.sheet .btn.danger');
+  await wall.waitForSelector('.reward', { state: 'detached' }); ok('rewards can be changed and deleted');
 
   console.log('meals');
   await wall.click('nav >> text=Meals');
@@ -127,6 +153,24 @@ async function main() {
   await wall.click('text=Save meal');
   await wall.waitForSelector('.meal >> text=Veggie tacos'); ok('meal planned');
 
+  await wall.click('.tools .btn >> text=Recipes');
+  await wall.click('.rows >> text=Veggie tacos');
+  await wall.fill('#recipe input', 'Bean tacos');
+  await wall.click('text=Save recipe');
+  await wall.click('.rows >> text=Bean tacos');
+  assert.match(await wall.inputValue('#recipe textarea >> nth=0'), /Avocado/);
+  await wall.click('.sheet >> text=Delete');
+  await wall.click('.sheet .btn.danger');
+  await wall.waitForSelector('.sheet .empty', { timeout: 3000 });
+  await wall.click('[aria-label=Close]');
+  assert(await wall.isVisible('.meal >> text=Veggie tacos')); ok('change and delete a recipe without losing the planned meal');
+  await wall.click('[aria-label="Lunch, Tuesday: add"]');
+  await wall.fill('#meal input', 'Leftovers');
+  await wall.click('text=Save meal');
+  await wall.click('.meal >> text=Leftovers');
+  await wall.click('.sheet >> text=Clear');
+  await wall.waitForSelector('[aria-label="Lunch, Tuesday: add"]'); ok('a meal can be typed and cleared');
+
   console.log('lists');
   await wall.click('nav >> text=Lists');
   await wall.waitForSelector('.item >> text=Avocado'); ok('ingredients arrived');
@@ -137,6 +181,27 @@ async function main() {
   await wall.waitForSelector('text=Clear 1 ticked');
   await shot(wall, '17-lists');
 
+  await wall.click('.tools .btn >> text="List"');
+  await wall.fill('#list input', 'Packing');
+  await wall.click('text=Save list');
+  await wall.click('.tabs >> text=Packing');
+  await wall.click('text=Edit list');
+  await wall.fill('#list input', 'Travel');
+  await wall.click('text=Save list');
+  for (const text of ['Hat', 'Socks']) {
+    await wall.fill('[aria-label="Add to Travel"]', text);
+    await wall.press('.quick input', 'Enter');
+  }
+  await wall.click('.item >> text=Hat');
+  await wall.click('text=Edit list');
+  await wall.click('text=Delete list');
+  await wall.waitForSelector('text=Everything on it goes too: 2 items.');
+  await wall.click('.sheet .btn.danger');
+  await wall.waitForSelector('.item >> text=Avocado');
+  assert.equal(await wall.locator('.tabs button').count(), 2);
+  assert(await wall.evaluate(async () => { const s = await import('/store.js'); return s.all('item').every((i) => s.get(i.list)); }));
+  ok('a renamed list and both kinds of item are deleted, but Groceries stays');
+
   console.log('sync to the other screen');
   const desk = await device(browser, 'desk', { storageState: __dirname + '/desk.json' });
   await clockAt(desk, AT);
@@ -144,9 +209,22 @@ async function main() {
   await desk.waitForSelector('.day.today >> text=Swim practice');
   await desk.waitForSelector('.dinners p:nth-of-type(3) >> text=Veggie tacos'); ok('desk has the event and dinner');
   await desk.click('nav >> text=Lists');
+  // Tick the item just before the reply to adding it reaches the store.
+  await desk.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await send.call(window, url, options);
+      if (url === '/api/sync' && options.body.includes('Bananas') && response.ok) {
+        window.fetch = send;
+        [...document.querySelectorAll('.item')].find((b) => b.textContent.trim() === 'Bananas').click();
+      }
+      return response;
+    };
+  });
   await desk.fill('.quick input', 'Bananas');
   await desk.press('.quick input', 'Enter');
   await wall.waitForSelector('.item >> text=Bananas', { timeout: 15000 }); ok('wall got an item added elsewhere');
+  await wall.waitForSelector('.item.ticked >> text=Bananas', { timeout: 15000 }); ok('an edit made while sending an item reaches the other screen');
 
   await wall.context().storageState({ path: __dirname + '/wall.json' });
   await desk.context().storageState({ path: __dirname + '/desk.json' });

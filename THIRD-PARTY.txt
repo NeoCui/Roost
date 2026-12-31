@@ -1,4 +1,4 @@
-Roost uses these open-source parts, unchanged, in public/vendor.
+Roost uses these open-source parts, unchanged, in public/vendor. The services and data it uses are listed at the end.
 
 ==============================================================================
 Preact (MIT), https://preactjs.com
@@ -614,6 +614,10 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ==============================================================================
 Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com
+
+==============================================================================
+Places by OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright
+Searched with Photon by komoot, https://photon.komoot.io
 
 ==============================================================================
 GeoNames postal codes (CC BY 4.0), https://www.geonames.org

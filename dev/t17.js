@@ -3,7 +3,7 @@ const { webkit, chromium, URL_, device, shot, problems } = require('./kit'); con
 const assert = require('assert'); const ok = (name) => console.log('  ok', name);
 const AT = '2026-12-29T16:12:00-08:00'; const near = (a, b, by, what) => assert(Math.abs(a - b) <= by, `${what}: ${a} is not near ${b}`);
 let n = 0; const P = { Dad: 'person-0', Mom: 'person-1', Lily: 'person-2', Max: 'person-3' };
-const ev = (title, start, end, who = [], more = {}) => ({ id: `event-h${n++}`, kind: 'event', data: { title, allDay: start.length === 10, start, end, people: who.map((w) => P[w]), repeat: 'none', place: '', note: '', ...more } });
+const ev = (title, start, end, who = []) => ({ id: `event-h${n++}`, kind: 'event', data: { title, allDay: start.length === 10, start, end, people: who.map((w) => P[w]), repeat: 'none', place: '', note: '' } });
 const D = (d) => (d > 31 ? `2027-01-0${d - 31}` : `2026-12-${d}`);
 // Everything on screen in one go: where the hours, days, events and bars really are.
 const read = (p) => p.evaluate(() => { const box = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; }; const v = document.querySelector('.scroll'); return {

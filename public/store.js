@@ -12,7 +12,10 @@ const keep = (name, value) => {
   try {
     if (value === null) localStorage.removeItem(`${SAVED}-${name}`);
     else localStorage.setItem(`${SAVED}-${name}`, JSON.stringify(value));
-  } catch { /* storage full or blocked: the server still has everything */ }
+    return true;
+  } catch {
+    return false; // storage is full or blocked
+  }
 };
 
 export const store = {
@@ -25,7 +28,8 @@ export const store = {
   weatherFailed: false,
   photoStep: '',
   photoProblem: '',
-  device: { wall: Math.min(screen.width, screen.height) >= 700 && navigator.maxTouchPoints > 0, slides: 5, night: true, big: false, theme: 'auto', ...saved('device', {}) },
+  // Only an iPad is taken for the wall screen. Any other device can become one in Settings.
+  device: { wall: /Mac|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700, slides: 5, night: true, big: false, theme: 'auto', ...saved('device', {}) },
 };
 
 let recs = new Map(saved('recs', []).map((r) => [r.id, r]));
@@ -39,9 +43,13 @@ export const watch = (fn) => {
   watchers.add(fn);
   return () => watchers.delete(fn);
 };
-export const changed = () => {
-  version++;
+const redraw = () => {
   for (const fn of watchers) fn();
+};
+/** For changes to records and calendars. Everything else only needs a redraw. */
+const changed = () => {
+  version++;
+  redraw();
 };
 export const newId = (kind) => `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
@@ -61,9 +69,13 @@ let persistTimer = 0;
 function persistNow() {
   clearTimeout(persistTimer);
   persistTimer = 0;
-  keep('recs', [...recs.values()]);
-  keep('rev', rev);
-  keep('outbox', outbox);
+  if (!familyCode()) return; // this device has just left the family
+  // The revision only counts together with its records, so it comes last.
+  const save = () => keep('outbox', outbox) && keep('recs', [...recs.values()]) && keep('rev', rev);
+  if (save()) return;
+  // Connected calendars can be fetched again, so they make room.
+  for (const cal of all('cal')) keep(`feed-${cal.id}`, null);
+  save();
 }
 function persist() {
   clearTimeout(persistTimer);
@@ -71,11 +83,9 @@ function persist() {
 }
 
 function apply({ id, kind, data }) {
-  const before = recs.get(id)?.kind;
   if (data === null) recs.delete(id);
   else recs.set(id, { id, kind, data });
   lists.delete(kind);
-  if (before) lists.delete(before);
 }
 
 let pushTimer;
@@ -83,7 +93,7 @@ let pushTimer;
 export function put(kind, id, data) {
   apply({ id, kind, data });
   outbox = outbox.filter((op) => op.id !== id);
-  outbox.push({ id, kind, data });
+  outbox.push({ id, kind, data, edit: newId('edit') });
   store.waiting = outbox.length;
   persist();
   changed();
@@ -95,7 +105,7 @@ export const saveSettings = (part) => put('setting', 'settings', { ...get('setti
 export function saveDevice(part) {
   store.device = { ...store.device, ...part };
   keep('device', store.device);
-  changed();
+  redraw();
 }
 
 class Problem extends Error {
@@ -105,12 +115,12 @@ class Problem extends Error {
   }
 }
 
-async function call(path, options = {}) {
+async function call(path, { read = 'json', wait = 20000, ...options } = {}) {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), options.wait ?? 20000);
+  const timer = setTimeout(() => abort.abort(), wait);
   try {
     const res = await fetch(path, { credentials: 'same-origin', ...options, signal: abort.signal });
-    if (res.ok) return res;
+    if (res.ok) return await res[read]();
     const body = await res.json().catch(() => ({}));
     throw new Problem(body.error || 'Something went wrong. Try again.', res.status);
   } catch (e) {
@@ -119,18 +129,19 @@ async function call(path, options = {}) {
     clearTimeout(timer);
   }
 }
-export const send = async (path, body, options) => (await call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })).json();
+const send = (path, body, options) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...options });
 
 export const familyCode = () => saved('code', '');
 export const showCode = (code) => code.replace(/(.{4})(?=.)/g, '$1-');
 
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export async function start(members) {
   const { code } = await send('/api/start', {});
   keep('code', code);
   rev = 0;
   members.forEach((m, i) => put('person', newId('person'), { ...m, order: i }));
   const us = /-US$/.test(navigator.language);
-  put('setting', 'settings', { firstDay: us ? 0 : 1, fahrenheit: us, hour24: /h2/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle) });
+  put('setting', 'settings', { firstDay: us ? 0 : 1, fahrenheit: us, hour24: /h2/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle), zone: timeZone() });
   put('list', 'list-groceries', { name: 'Groceries', color: 4, order: 0 });
   put('list', 'list-todo', { name: 'To-do', color: 6, order: 1 });
   store.phase = 'ready';
@@ -155,19 +166,28 @@ export async function join(code) {
 export async function replaceCode() {
   const { code } = await send('/api/newcode', {});
   keep('code', code);
-  rev = 0;
   await sync();
 }
 
+/** Takes the family off this device. */
 export async function leave() {
+  keep('code', null); // first, so nothing signs this device in again or saves what's still in memory
+  await send('/api/leave', {}, { wait: 5000 }).catch(() => {});
   for (const name of Object.keys(localStorage)) if (name.startsWith(`${SAVED}-`)) localStorage.removeItem(name);
   for (const name of [ALBUM, 'roost-photos']) await window.caches?.delete(name);
   location.replace('/');
 }
 
+/** The family signed this device out. Its album stays, because nobody else may have those photos. */
+async function signedOut() {
+  for (const name of Object.keys(localStorage)) if (name.startsWith(`${SAVED}-`) && name !== `${SAVED}-device`) localStorage.removeItem(name);
+  await window.caches?.delete('roost-photos');
+  location.reload();
+}
+
 let syncing = false;
 let again = false;
-let rejoining = false;
+let rejoined = 0;
 async function sync() {
   if (syncing) {
     again = true;
@@ -196,16 +216,13 @@ async function sync() {
     }
     if (outbox.length) again = true;
   } catch (e) {
-    if (e.status === 401 && familyCode() && !rejoining) {
-      rejoining = true;
+    if (e.status === 401 && familyCode() && Date.now() - rejoined > 60000) {
       try {
         await send('/api/join', { code: familyCode() });
+        rejoined = Date.now();
         again = true;
       } catch (e2) {
-        if (e2.status === 401) store.phase = 'join';
-        changed();
-      } finally {
-        setTimeout(() => (rejoining = false), 60000);
+        if (e2.status === 401) await signedOut();
       }
     } else if (e.status === 401) {
       store.phase = 'join';
@@ -233,8 +250,9 @@ function catchUp() {
 // ---- connected calendars ----
 
 let reader;
+let asked = 0;
 const waitingFor = new Map();
-function readFeed(id, text) {
+function readFeed(text) {
   if (!reader) {
     reader = new Worker('/feed-worker.js');
     reader.onmessage = ({ data }) => {
@@ -243,6 +261,7 @@ function readFeed(id, text) {
     };
   }
   const [from, to] = span();
+  const id = ++asked;
   return new Promise((done) => {
     waitingFor.set(id, done);
     reader.postMessage({ id, text, from, to });
@@ -252,15 +271,18 @@ const span = () => [monthStart(addDays(today(), -62)), addDays(today(), 400)];
 
 async function refreshFeed(id) {
   const old = store.feeds[id];
+  let feed;
   try {
-    const text = await (await call(`/api/feed/${id}`, { wait: 40000 })).text();
-    const { events, error } = await readFeed(id, text);
+    const { events, error } = await readFeed(await call(`/api/feed/${id}`, { wait: 40000, read: 'text' }));
     if (error) throw new Problem(error, 422);
-    store.feeds[id] = { at: Date.now(), events };
-    keep(`feed-${id}`, store.feeds[id]);
+    feed = { at: Date.now(), events };
   } catch (e) {
-    store.feeds[id] = { at: old?.at ?? 0, events: old?.events ?? [], error: e.message };
+    feed = { at: old?.at ?? 0, events: old?.events ?? [], error: e.message };
   }
+  // Meanwhile the calendar may have been removed, refreshed or given another link.
+  if (store.feeds[id] !== old && !store.feeds[id]?.error) return;
+  store.feeds[id] = feed;
+  if (!feed.error) keep(`feed-${id}`, feed);
   changed();
 }
 async function refreshFeeds() {
@@ -268,17 +290,22 @@ async function refreshFeeds() {
 }
 export async function saveCalendar(cal) {
   const { id } = await send('/api/calendar', cal, { wait: 40000 });
-  store.feeds[id] = store.feeds[id] ?? { at: 0, events: [] };
+  if (cal.url || !store.feeds[id]) store.feeds[id] = { at: 0, events: [] };
   await sync();
   await refreshFeed(id);
 }
 
-let indexed = { version: -1 };
-/** Every event by day, with all-day events first. */
-export function eventsByDay() {
-  const [from, to] = span();
-  if (indexed.version === version && indexed.from === from) return indexed.days;
+let indexed = [];
+/** The events around a day, by day, with all-day events first. */
+export function eventsByDay(day = today()) {
+  let [from, to] = span();
+  // Connected calendars only cover the usual months. The family's own events show wherever someone looks.
+  if (day < from || addDays(day, 62) > to) [from, to] = [addDays(monthStart(day), -7), addDays(monthStart(day), 93)];
+  indexed = indexed.filter((i) => i.version === version);
+  const known = indexed.find((i) => i.from === from);
+  if (known) return known.days;
   const days = new Map();
+  const current = (ids) => (ids ?? []).filter(get); // without people who were removed
   const place = (event, first, last) => {
     let k = first < from ? from : first;
     for (let n = 0; k <= last && k < to && n < 400; k = addDays(k, 1), n++) {
@@ -292,24 +319,22 @@ export function eventsByDay() {
       const start = localDate(e.allDay ? day : `${day}${e.start.slice(10)}`);
       const end = localDate(e.allDay ? addDays(day, length) : `${addDays(day, length)}${e.end.slice(10)}`);
       const last = keyOf(new Date(Math.max(start.getTime(), end.getTime() - 1)));
-      place({ key: `${e.id} ${day}`, own: e.id, day, title: e.title, allDay: !!e.allDay, start, end, people: e.people || [], place: e.place || '', note: e.note || '', repeat: e.repeat, count: e.count }, day, last);
+      place({ key: `${e.id} ${day}`, own: e.id, day, title: e.title, allDay: !!e.allDay, start, end, people: current(e.people), place: e.place || '', note: e.note || '', repeat: e.repeat, count: e.count }, day, last);
     }
   }
   for (const cal of all('cal')) {
-    for (const e of store.feeds[cal.id]?.events ?? []) {
+    for (const [i, e] of (store.feeds[cal.id]?.events ?? []).entries()) {
       const allDay = typeof e.s === 'string';
       const start = allDay ? localDate(e.s) : new Date(e.s);
       const end = allDay ? localDate(e.e) : new Date(e.e);
       const first = keyOf(start);
-      place({ key: `${cal.id} ${e.s} ${e.t}`, day: first, title: e.t, allDay, start, end, people: cal.person ? [cal.person] : [], place: e.p, note: '', from: cal.name }, first, keyOf(new Date(Math.max(start.getTime(), end.getTime() - 1))));
+      place({ key: `${cal.id} ${i}`, day: first, title: e.t, allDay, start, end, people: current([cal.person]), place: e.p, note: '', calendar: cal.name }, first, keyOf(new Date(Math.max(start.getTime(), end.getTime() - 1))));
     }
   }
   for (const events of days.values()) events.sort((a, b) => b.allDay - a.allDay || a.start - b.start || a.title.localeCompare(b.title));
-  indexed = { version, from, days };
+  indexed.push({ version, from, days });
   return days;
 }
-
-// ---- stars ----
 
 export function starsOf(person) {
   let total = get(`bank:${person}`)?.stars ?? 0;
@@ -321,7 +346,7 @@ export function starsOf(person) {
 // ---- weather ----
 
 const plain = (text) => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-async function askPlaces(name) {
+async function askTowns(name) {
   const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=50&language=en&format=json&name=${encodeURIComponent(name)}`).catch(() => null);
   if (!res?.ok) throw new Problem('Roost can\u2019t look up towns right now. Check the Wi-Fi, then type again.', res?.status ?? 0);
   return ((await res.json()).results ?? []).filter((r) => r.feature_code?.startsWith('PPL'));
@@ -342,7 +367,7 @@ async function findZip(zip) {
 }
 
 /** Suggests towns for what's been typed so far, such as "Redm", "Redmond WA", "Bellevue, W" or a ZIP code. */
-export async function findPlaces(text) {
+export async function findTowns(text) {
   const zip = text.match(/^(\d{5})(-\d{0,4})?$/)?.[1];
   const town = zip && (await findZip(zip));
   if (town) return [town];
@@ -350,14 +375,14 @@ export async function findPlaces(text) {
   // The service only understands a state or country after a comma, and few people type one.
   const matches = async (t) => {
     const [name, region] = splitRegion(t);
-    const [typed, split] = await Promise.all([askPlaces(t), name && !t.includes(',') ? askPlaces(`${name}, ${region}`) : []]);
+    const [typed, split] = await Promise.all([askTowns(t), name && !t.includes(',') ? askTowns(`${name}, ${region}`) : []]);
     const exact = split.filter((r) => plain(r.name) === plain(name));
     return exact.length || typed.length ? [...exact, ...typed] : split;
   };
   let found = (await Promise.all(tries.map(matches))).flat();
   const [name, region] = splitRegion(text);
   if (!found.length && name) {
-    const any = (await Promise.all(spellings(name).map(askPlaces))).flat();
+    const any = (await Promise.all(spellings(name).map(askTowns))).flat();
     const near = any.filter((r) => [r.admin1, r.country].some((a) => a && plain(a).startsWith(plain(region))));
     found = near.length ? near : any;
   }
@@ -372,7 +397,7 @@ export async function findPlaces(text) {
   return ranked.slice(0, 6).map((r) => ({ name: r.name, area: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
 }
 /** Suggests places, shops and addresses for an event, nearby ones first. */
-export async function findSpots(text) {
+export async function findPlaces(text) {
   const { place } = settings();
   const query = new URLSearchParams({ q: text, lang: 'en', limit: '15', ...(place && { lat: place.lat, lon: place.lon }) });
   const res = await fetch(`https://photon.komoot.io/api/?${query}`);
@@ -395,6 +420,10 @@ export async function refreshWeather() {
   if (!place) return;
   const of = weatherOf();
   clearTimeout(weatherRetry);
+  if (store.weather && store.weather.of !== of) {
+    store.weather = null; // for another town, or in the other unit
+    redraw();
+  }
   try {
     const query = new URLSearchParams({ latitude: place.lat, longitude: place.lon, current: 'temperature_2m,weather_code,is_day', daily: 'weather_code,temperature_2m_max,temperature_2m_min', temperature_unit: fahrenheit ? 'fahrenheit' : 'celsius', timezone: 'auto', forecast_days: '10' });
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`);
@@ -407,11 +436,10 @@ export async function refreshWeather() {
     keep('weather', store.weather);
     store.weatherFailed = false;
   } catch {
-    // The last forecast stays up.
     store.weatherFailed = true;
     weatherRetry = setTimeout(refreshWeather, 60000);
   }
-  changed();
+  redraw();
 }
 
 // ---- photos ----
@@ -446,7 +474,7 @@ async function eachPhoto(items, doing, done, job) {
   let problem;
   for (const [i, item] of items.entries()) {
     store.photoStep = `${doing} ${i + 1} of ${items.length}`;
-    changed();
+    redraw();
     try {
       await job(item);
       fine++;
@@ -458,12 +486,16 @@ async function eachPhoto(items, doing, done, job) {
   }
   if (problem) store.photoProblem = items.length === 1 ? problem.message : `${items.length - fine} of ${items.length} photos weren\u2019t ${done}. ${problem.message}`;
   store.photoStep = '';
-  changed();
+  redraw();
 }
 
-/** The service worker shows the album's pictures, so it has to be running. */
+/** The service worker shows the album's pictures, so it has to be in charge of this page. */
+async function inCharge(worker) {
+  await worker.ready;
+  if (!worker.controller) await new Promise((done) => worker.addEventListener('controllerchange', done, { once: true }));
+}
 const albumReady = () => Promise.race([
-  navigator.serviceWorker?.ready ?? Promise.reject(),
+  inCharge(navigator.serviceWorker),
   new Promise((_, stop) => setTimeout(stop, 20000)),
 ]).catch(() => {
   throw new Problem('Roost can\u2019t keep photos on this device yet. Close Roost, open it again and retry.', 503);
@@ -518,7 +550,7 @@ export const addPhotos = (files) => eachPhoto(files, 'Adding', 'added', async (f
 
 /** Takes the older photos off the server. Each one is deleted there only once this device has its own copy. */
 export const movePhotos = () => eachPhoto(uploaded().reverse(), 'Moving', 'moved', async (photo) => {
-  const [small, full] = await Promise.all([`${photo.src}?small`, photo.src].map(async (src) => (await call(src)).arrayBuffer()));
+  const [small, full] = await Promise.all([`${photo.src}?small`, photo.src].map((src) => call(src, { read: 'arrayBuffer' })));
   await keepPhoto(small, full, photo.w, photo.h);
   await deletePhoto(photo);
 });
@@ -561,14 +593,18 @@ function begin() {
   };
   window.addEventListener('pagehide', leaving);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leaving());
-  sync().then(refreshFeeds);
+  sync().then(() => {
+    refreshFeeds();
+    // The wall screen hangs at home, so its time zone is the family's. The calendar link for phones needs it.
+    if (store.online && store.device.wall && settings().zone !== timeZone()) saveSettings({ zone: timeZone() });
+  });
   refreshWeather();
   openAlbum();
   // Copies of photos that have left the server since.
   if (!uploaded().length) window.caches?.delete('roost-photos');
 }
 
-export async function open() {
+export async function openStore() {
   if (familyCode() && recs.size) {
     store.phase = 'ready';
     begin();
@@ -576,7 +612,7 @@ export async function open() {
     return;
   }
   try {
-    const hello = await (await call('/api/hello')).json();
+    const hello = await call('/api/hello');
     if (hello.member && familyCode()) {
       await sync();
       store.phase = 'ready';
@@ -586,7 +622,7 @@ export async function open() {
     }
   } catch {
     store.phase = 'offline';
-    setTimeout(open, 5000);
+    setTimeout(openStore, 5000);
   }
   changed();
 }

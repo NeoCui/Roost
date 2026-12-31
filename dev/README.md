@@ -6,6 +6,8 @@ The tests open Roost in Edge and in WebKit 15.4, which is close to the Safari on
 
 You need Windows, Microsoft Edge, Node.js 22.19 or newer, and Python with Pillow (`python -m pip install pillow`).
 
+In Command Prompt, from the main folder:
+
 ```
 npm ci
 cd dev
@@ -14,16 +16,16 @@ npx playwright install webkit
 npm test
 ```
 
-That takes about 15 minutes. To run a single test, use `node run.js t17.js`. Tests joined by `+` share a family, so `t3.js` needs `node run.js "t1.js+t2.js+t3.js"`.
+That takes about 20 minutes. To run a single test, use `node run.js t17.js`. Tests joined by `+` share a family, so `t3.js` needs `node run.js "t1.js+t2.js+t3.js"`.
 
 | Test | What it checks |
 |---|---|
 | `t1.js` | Starting a family on a PC and joining on an iPad |
 | `t2.js` | Events, chores, rewards, meals, lists and syncing |
 | `t3.js` | Weather, connected calendars, photos, the parent lock and the resting screen |
-| `t4.js`, `t9.js` | Pictures of every screen, for looking at |
+| `t4.js`, `t9.js` | Screen pictures, fitting the event form and sharing events in Day view |
 | `t5.js` | Working without internet |
-| `t6.js` | What the server accepts, calendar links and guessing the family code |
+| `t6.js` | What the server accepts, the calendar link for phones, and guessing the family code |
 | `t8.js` | Changing events, chores, people and settings, and a lost phone |
 | `t10.js`, `t12.js`, `t13.js`, `t16.js` | Updates, including one that is interrupted halfway |
 | `t11.js`, `zip-check.js` | Finding a town by name or ZIP code |
@@ -33,9 +35,11 @@ That takes about 15 minutes. To run a single test, use `node run.js t17.js`. Tes
 | `t18.js` | Suggested places for an event |
 | `t19.js` | Photos stay on the device |
 | `t20.js` | Moving photos off servers that were set up before December 30, 2026 |
-| `stress.js` | Many changes at once |
+| `t21.js` | Daily cleanup, old devices, weekly cookie renewal and automatic rejoining |
+| `t22.js` | Events past midnight, far away, or of someone who was removed |
+| `stress.js` | Many changes at once, and reloading just after adding an item |
 
-`t11.js` and `t18.js` also ask the real town and map services, so they need internet.
+`t11.js` and `t18.js` ask the real town and map services. `zip-check.js` downloads the GeoNames list the first time. These checks need internet.
 
 ## Tools
 

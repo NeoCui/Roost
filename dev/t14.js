@@ -32,6 +32,9 @@ const src = (page, name) => page.locator(`.perch:has-text("${name}") img`).getAt
   // the family as the first version saved it: no animals at all, plus one this version doesn't know
   await sync([...saved.map((r) => { const { animal, ...rest } = r.data; return { id: r.id, kind: 'person', data: rest }; }), { id: 'person-odd', kind: 'person', data: { name: 'Odd', color: 9, kid: true, order: 5, animal: 'constructor' } }]);
   const wall = await device(browser, 'wall');
+  const { clockAt } = require('./t2');
+  const day = '2026-12-29';
+  await clockAt(wall, `${day}T15:40:00-08:00`);
   await wall.goto(link);
   await wall.waitForSelector('.wire >> text=Odd');
   await wall.waitForTimeout(500);
@@ -39,7 +42,6 @@ const src = (page, name) => page.locator(`.perch:has-text("${name}") img`).getAt
   assert.equal(new Set(given).size, 5); assert(await wall.evaluate(() => [...document.querySelectorAll('.perch img')].every((i) => i.naturalWidth > 0))); ok(`people added before today each get their own: ${given.join(', ')}`);
   await sync([...saved.map((r) => ({ id: r.id, kind: 'person', data: r.data })), { id: 'person-odd', kind: 'person', data: null }]);
   await wall.waitForSelector('.perch img[src*=dino]', { timeout: 20000 });
-  // feet on the wire, for tall and small animals alike
   const gaps = await wall.evaluate(() => { const path = document.querySelector('.wire .line path').getBoundingClientRect(); return [...document.querySelectorAll('.perch')].map((p) => { const i = p.querySelector('img').getBoundingClientRect(); const s = parseFloat(getComputedStyle(p).getPropertyValue('--sag')); return +(i.top + i.height * 0.94 - (path.top + s)).toFixed(1); }); });
   assert(gaps.every((g) => Math.abs(g) < 3), `feet vs wire: ${gaps}`); ok(`everyone sits on the wire (off by ${gaps.join(', ')} px)`);
   await shot(wall, '91-wall-animals');
@@ -59,13 +61,13 @@ const src = (page, name) => page.locator(`.perch:has-text("${name}") img`).getAt
   await pc.click('text=Done');
   await pc.waitForSelector('.perch img[src*=koala]', { timeout: 20000 }); ok('and the change shows on other devices');
   const phone = await device(browser, 'phone');
+  await clockAt(phone, `${day}T15:40:00-08:00`);
   await phone.goto(link); await phone.waitForSelector('.week'); await phone.waitForTimeout(400);
   await phone.click('nav .more'); await phone.click('.sheet .rows >> text=Settings'); await phone.waitForSelector('.settings');
   await phone.click('.part .rows >> text=Lily'); await phone.waitForTimeout(300);
   await shot(phone, '94-phone-form');
   await phone.click('[aria-label=Close]');
   const ids = ['bear', 'bunny', 'cat', 'dog', 'fox', 'panda', 'lion', 'monkey', 'elephant', 'giraffe', 'koala', 'penguin', 'pig', 'frog', 'turtle', 'hedgehog', 'bird', 'dino'];
-  const now = new Date(); const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   await sync([...ids.map((animal, i) => ({ id: `person-z${i}`, kind: 'person', data: { name: animal, animal, color: i % 10, kid: false, order: 10 + i } })), { id: 'event-all', kind: 'event', data: { title: 'Everybody', allDay: false, start: `${day}T21:00`, end: `${day}T23:30`, people: ids.map((_, i) => `person-z${i}`), repeat: 'none' } }]);
   await phone.click('nav >> text=Calendar');
   await phone.waitForSelector('.day .ev .flock .pet:nth-child(18)', { timeout: 20000 });

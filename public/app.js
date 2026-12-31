@@ -1,11 +1,11 @@
 import { html, render, useEffect, useRef, useState } from './vendor/preact-htm.js';
-import { open as openStore, people, photos, settings, store, watch } from './store.js';
+import { get, openStore, people, photos, settings, store, watch } from './store.js';
 import { clock, say, today } from './time.js';
 import { Icon, PinPad, Sheet, Wire, checkPin, isHomeScreen, isIos, isLocked, lockNow, skyIcon } from './ui.js';
 import { Calendar } from './calendar.js';
 import { Chores, Lists, Meals, Photos, Stars } from './home.js';
 import { Night, Slideshow, isNight } from './rest.js';
-import { AddDevice, PlaceForm, Settings } from './settings.js';
+import { AddDevice, Settings, TownForm } from './settings.js';
 import { Join, Start, Waiting } from './welcome.js';
 
 const VIEWS = [
@@ -55,22 +55,25 @@ function useNow() {
   return now;
 }
 
+/** What it's like outside right now. An older answer doesn't count. */
+const weatherNow = () => (store.weather && Date.now() - store.weather.at < 7200000 ? store.weather : null);
+
 function applyLook(now) {
   const { theme, big, wall } = store.device;
-  const sky = store.weather && Date.now() - store.weather.at < 7200000 ? store.weather.day : now.getHours() >= 7 && now.getHours() < 19;
+  const sky = weatherNow() ? weatherNow().day : now.getHours() >= 7 && now.getHours() < 19;
   const dark = theme === 'dark' || (theme === 'auto' && (wall ? !sky : matchMedia('(prefers-color-scheme: dark)').matches));
   document.documentElement.className = `${dark ? 'dark' : ''} ${big ? 'big' : ''} ${isIos && isHomeScreen ? 'installed' : ''}`;
 }
 
 function Header({ now, picked, setPicked, onTown }) {
   const { time, half } = clock(now, settings().hour24);
-  const w = store.weather;
+  const w = weatherNow();
   const d = w?.days?.[today()];
-  const pick = (id) => setPicked((old) => {
-    const next = new Set(old);
+  const pick = (id) => {
+    const next = new Set(picked);
     if (!next.delete(id)) next.add(id);
-    return next.size === people().length ? new Set() : next;
-  });
+    setPicked(next.size === people().length ? new Set() : next);
+  };
   return html`
     <header class="head">
       <p class="time"><b>${time}</b><small>${half}</small></p>
@@ -88,7 +91,8 @@ function App() {
   const now = useNow();
   const [view, setView] = useState('calendar');
   const [nav, setNav] = useState({ mode: store.device.mode ?? 'week', day: null });
-  const [picked, setPicked] = useState(new Set());
+  const [chosen, setPicked] = useState(new Set());
+  const picked = new Set([...chosen].filter(get)); // without people who were removed
   const [sheet, setSheet] = useState(null);
   const [rest, setRest] = useState(null);
   const lastTouch = useRef(Date.now());
@@ -102,7 +106,7 @@ function App() {
     const inUse = () => (lastTouch.current = Date.now());
     window.addEventListener('pointerdown', inUse, true);
     window.addEventListener('keydown', inUse, true);
-    window.addEventListener('scroll', inUse, true);
+    window.addEventListener('wheel', inUse, true); // not "scroll": the calendar scrolls by itself
     if (sessionStorage.getItem(QUIET)) {
       sessionStorage.removeItem(QUIET);
       lastTouch.current = 0;
@@ -173,7 +177,7 @@ function App() {
   const extra = ['stars', 'photos', 'settings'];
   return html`
     <div class="app">
-      <${Header} now=${now} picked=${picked} setPicked=${setPicked} onTown=${() => guard(() => open(() => html`<${PlaceForm} open=${open} />`))} />
+      <${Header} now=${now} picked=${picked} setPicked=${setPicked} onTown=${() => guard(() => open(() => html`<${TownForm} open=${open} />`))} />
       <main key=${view}><${Screen} nav=${nav} setNav=${setNav} picked=${picked} open=${open} guard=${guard} show=${show} play=${() => setRest('photos')} /></main>
       <nav aria-label="Main">
         ${VIEWS.map(([id, name, icon]) => html`<button key=${id} class=${extra.includes(id) ? 'extra' : ''} aria-current=${id === view ? 'page' : undefined} onClick=${() => show(id)}><${Icon} name=${icon} size=${28} />${name}</button>`)}

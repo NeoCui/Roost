@@ -1,5 +1,5 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
-import { all, eventsByDay, findSpots, get, newId, people, put, remove, saveDevice, settings, store } from './store.js';
+import { all, eventsByDay, findPlaces, get, newId, people, put, remove, saveDevice, settings, store } from './store.js';
 import { addDays, addMonths, choreIsDue, daysBetween, fromKey, keyOf, localDate, localText, monthStart, say, timeText, today, weekStart } from './time.js';
 import { Animal, Choice, Field, Icon, People, Sheet, Switch, skyIcon, tint, tintFor } from './ui.js';
 
@@ -223,19 +223,21 @@ function Schedule({ day, find, open }) {
     </div>`;
 }
 
+/** The next three things the family counts down to, however far away they are. */
 function countdowns() {
   const found = new Map();
   for (const [k, events] of [...eventsByDay()].filter(([k]) => k >= today()).sort(([a], [b]) => (a < b ? -1 : 1))) {
     for (const e of events) if (e.count && e.own && !found.has(e.own)) found.set(e.own, { title: e.title, days: daysBetween(today(), k), people: e.people });
   }
-  return [...found.values()].slice(0, 3);
+  for (const e of all('event')) if (e.count && !found.has(e.id) && e.start > today()) found.set(e.id, { title: e.title, days: daysBetween(today(), e.start.slice(0, 10)), people: e.people });
+  return [...found.values()].sort((a, b) => a.days - b.days).slice(0, 3);
 }
 
 export function Calendar({ nav, setNav, picked, open, show }) {
   const { firstDay } = settings();
   const { mode } = nav;
   const day = nav.day ?? today();
-  const days = eventsByDay();
+  const days = eventsByDay(day);
   const counts = countdowns();
   const find = (k) => (days.get(k) ?? []).filter((e) => !picked.size || !e.people.length || e.people.some((id) => picked.has(id)));
   const first = weekStart(day, firstDay);
@@ -284,7 +286,7 @@ function Details({ e, open }) {
         ${who.map((p) => html`<li><${Animal} who=${p} size=${34} />${p.name}</li>`)}
       </ul>
       ${e.note && html`<p class="note">${e.note}</p>`}
-      ${e.from && html`<p class="hint">From the ${e.from} calendar. Change it there and Roost follows within about ten minutes.</p>`}
+      ${e.calendar && html`<p class="hint">From the ${e.calendar} calendar. Change it there and Roost follows within about ten minutes.</p>`}
     <//>`;
 }
 
@@ -322,7 +324,7 @@ function Where({ value, onChange }) {
     let timer;
     let live = true;
     const look = async (again) => {
-      const places = await findSpots(typed).catch(() => null);
+      const places = await findPlaces(typed).catch(() => null);
       if (!live) return;
       // The map search turns people away for a moment when it's asked too often.
       if (!places && again) timer = setTimeout(look, 1500);
@@ -372,7 +374,8 @@ function Where({ value, onChange }) {
 function EventForm({ id, day, hour, open }) {
   const old = id && get(id);
   const [f, set] = useState(() => {
-    if (old) return { repeat: 'none', until: '', place: '', note: '', people: [], count: false, ...old, last: old.allDay ? addDays(old.end, -1) : old.end.slice(0, 10) };
+    // An all-day event gets times here too, so that switching "All day" on and off loses nothing.
+    if (old) return { repeat: 'none', until: '', place: '', note: '', people: [], count: false, ...old, ...(old.allDay && { start: `${old.start}T09:00`, end: `${old.start}T10:00` }), last: old.allDay ? addDays(old.end, -1) : old.end.slice(0, 10) };
     const start = new Date();
     start.setHours(hour ?? start.getHours() + 1, 0, 0, 0);
     const from = `${day}T${localText(start).slice(11)}`;
@@ -382,24 +385,18 @@ function EventForm({ id, day, hour, open }) {
   });
   const [missing, setMissing] = useState(false);
   const date = f.start.slice(0, 10);
-  const from = f.start.slice(11) || '09:00';
-  const to = f.allDay ? '10:00' : f.end.slice(11) || '10:00';
+  const from = f.start.slice(11);
+  const to = f.end.slice(11);
   const change = (part) => set({ ...f, ...part });
   const moveStart = (start) => {
-    const gap = f.allDay ? 3600000 : Math.max(900000, localDate(f.end) - localDate(f.start));
+    const gap = localDate(f.end) - localDate(f.start);
     change({ start, end: localText(new Date(localDate(start).getTime() + gap)), last: addDays(start.slice(0, 10), Math.max(0, daysBetween(date, f.last))) });
   };
   const save = (event) => {
     event.preventDefault();
     if (!f.title.trim()) return setMissing(true);
     const { last, ...rest } = f;
-    let start = `${date}T${from}`;
-    let end = `${date}T${to}`;
-    if (f.allDay) {
-      start = date;
-      end = addDays(last < date ? date : last, 1);
-    } else if (end <= start) end = `${addDays(date, 1)}T${to}`;
-    put('event', id || newId('event'), { ...rest, title: f.title.trim(), start, end });
+    put('event', id || newId('event'), { ...rest, title: f.title.trim(), ...(f.allDay && { start: date, end: addDays(last < date ? date : last, 1) }) });
     open(null);
   };
   return html`
@@ -409,13 +406,13 @@ function EventForm({ id, day, hour, open }) {
         <${Field} label="What" hint=${missing && !f.title.trim() ? 'Give the event a name.' : ''}><input value=${f.title} maxlength="120" placeholder="Swim practice" onInput=${(e) => change({ title: e.target.value })} /><//>
         <${Where} value=${f.place} onChange=${(place) => change({ place })} />
         <${People} value=${f.people} onChange=${(p) => change({ people: p })} />
-        <${Switch} on=${f.allDay} onChange=${(on) => change({ allDay: on, start: on ? date : `${date}T09:00`, end: on ? date : `${date}T10:00` })}>All day<//>
+        <${Switch} on=${f.allDay} onChange=${(on) => change({ allDay: on })}>All day<//>
         <div class="row">
-          <${Field} label=${f.allDay ? 'First day' : 'Day'}><input type="date" required value=${date} onInput=${(e) => e.target.value && moveStart(f.allDay ? e.target.value : `${e.target.value}T${from}`)} /><//>
+          <${Field} label=${f.allDay ? 'First day' : 'Day'}><input type="date" required value=${date} onInput=${(e) => e.target.value && moveStart(`${e.target.value}T${from}`)} /><//>
           ${f.allDay
             ? html`<${Field} label="Last day"><input type="date" required min=${date} value=${f.last} onInput=${(e) => e.target.value && change({ last: e.target.value })} /><//>`
             : html`<${Field} label="Starts"><input type="time" required value=${from} onInput=${(e) => e.target.value && moveStart(`${date}T${e.target.value}`)} /><//>
-                <${Field} label="Ends"><input type="time" required value=${to} onInput=${(e) => e.target.value && change({ end: `${date}T${e.target.value}` })} /><//>`}
+                <${Field} label="Ends"><input type="time" required value=${to} onInput=${(e) => e.target.value && change({ end: `${e.target.value < from ? addDays(date, 1) : date}T${e.target.value}` })} /><//>`}
         </div>
         <div class="row">
           <${Field} label="Repeats"><select value=${f.repeat} onChange=${(e) => change({ repeat: e.target.value })}>${REPEATS.map(([v, name]) => html`<option value=${v} selected=${v === f.repeat}>${name}</option>`)}</select><//>

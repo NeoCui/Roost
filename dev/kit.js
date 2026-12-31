@@ -30,10 +30,10 @@ async function device(browser, kind, { home = true, storageState } = {}) {
   return page;
 }
 // Fakes outside services inside the page, because Playwright can't see requests once the service worker runs.
-// answers: [[pattern, body], ...]. The first match wins, and a body of null means the request fails.
+// answers: [[pattern, body], ...]. The first match wins.
 const outside = (page, answers) => page.context().addInitScript((answers) => {
   const real = window.fetch; window.__outside = [];
-  window.fetch = (url, options) => { const hit = answers.find(([a]) => new RegExp(a).test(String(url))); if (!hit) return real.call(window, url, options); window.__outside.push(String(url)); return hit[1] === null ? Promise.reject(new TypeError('Load failed')) : Promise.resolve(new Response(JSON.stringify(hit[1]), { status: 200, headers: { 'content-type': 'application/json' } })); };
+  window.fetch = (url, options) => { const hit = answers.find(([a]) => new RegExp(a).test(String(url))); if (!hit) return real.call(window, url, options); window.__outside.push(String(url)); return Promise.resolve(new Response(JSON.stringify(hit[1]), { status: 200, headers: { 'content-type': 'application/json' } })); };
 }, answers);
-const shot = (page, name, full) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: !!full });
+const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 module.exports = { devices, outside, webkit, chromium, URL_, device, shot, problems, SHOTS };

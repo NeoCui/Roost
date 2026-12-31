@@ -1,5 +1,5 @@
 // Fills an empty Roost with a believable family week and takes the guide's pictures.
-const { chromium, webkit, URL_, device, problems, outside } = require('./kit');
+const { chromium, URL_, SHOTS, device, problems, outside } = require('./kit');
 const { clockAt } = require('./t2');
 const fs = require('fs');
 const path = require('path');
@@ -77,13 +77,13 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
   ]);
 
   const files = [];
-  for (const [i, a] of [[3000, 2000, '#f3a66b', '#fbe6bd', '#6a7fa8', '#20494f'], [2600, 1734, '#79b4e3', '#e9f4fb', '#5f9a7a', '#1f5a4a'], [2400, 1600, '#b99ad6', '#f8dbe3', '#7f76b5', '#2c3b63'], [2400, 1600, '#8fd0c6', '#f3f6e4', '#4f9c94', '#14484c']].entries()) { const f = `${OUT}/p${i}.jpg`; await photo(edge, f, ...a); files.push(f); }
+  for (const [i, a] of [[3000, 2000, '#f3a66b', '#fbe6bd', '#6a7fa8', '#20494f'], [2600, 1734, '#79b4e3', '#e9f4fb', '#5f9a7a', '#1f5a4a'], [2400, 1600, '#b99ad6', '#f8dbe3', '#7f76b5', '#2c3b63'], [2400, 1600, '#8fd0c6', '#f3f6e4', '#4f9c94', '#14484c']].entries()) { const f = path.join(SHOTS, `p${i}.jpg`); await photo(edge, f, ...a); files.push(f); }
   await start.click('text=Done');
 
   const days = Array.from({ length: 10 }, (_, i) => { const d = new Date(2026, 11, 29 + i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   const forecast = JSON.stringify({ current: { temperature_2m: 46, weather_code: 2, is_day: 1 }, daily: { time: days, weather_code: [2, 61, 3, 0, 1, 61, 3, 45, 1, 0], temperature_2m_max: [48, 45, 44, 47, 50, 46, 41, 43, 46, 49], temperature_2m_min: [38, 37, 36, 35, 36, 30, 32, 35, 37, 38] } });
-  const take = async (browser, kind, engine) => {
-    const page = await device(browser, kind);
+  const take = async (kind) => {
+    const page = await device(edge, kind);
     await clockAt(page, AT);
     await page.addInitScript(() => { localStorage.setItem('roost-device', JSON.stringify({ theme: 'light' })); });
     await outside(page, [['//api.open-meteo', JSON.parse(forecast)]]);
@@ -92,19 +92,11 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
     await page.waitForSelector('.weather');
     if (kind === 'wall') { await page.click('nav >> text=Photos'); await page.setInputFiles('input[type=file]', files); await page.waitForSelector('.album button:nth-child(4) img', { timeout: 60000 }); await page.click('nav >> text=Calendar'); }
     await page.waitForTimeout(600);
-    const snap = (name) => page.screenshot({ path: `${OUT}/${engine}-${kind}-${name}.png` });
+    const snap = (name) => page.screenshot({ path: `${OUT}/${kind}-${name}.png` });
     await snap('week');
-    const go = async (view, name) => {
-      if (kind === 'phone' && ['Stars', 'Photos', 'Settings'].includes(view)) { await page.click('nav .more'); await page.click(`.sheet .rows >> text=${view}`); } else await page.click(`nav >> text=${view}`);
-      await page.waitForTimeout(350);
-      await snap(name);
-    };
-    await go('Chores', 'chores'); await go('Meals', 'meals'); await go('Lists', 'lists'); await go('Stars', 'stars'); await go('Photos', 'photos'); await go('Settings', 'settings');
-    await page.click('nav >> text=Calendar');
-    for (const m of ['Day', 'Month', 'Schedule']) { await page.click(`.tools .choice >> text=${m}`); await page.waitForTimeout(200); await snap(m.toLowerCase()); }
     if (kind === 'wall') {
-      await page.evaluate(async () => (await import('/store.js')).saveDevice({ theme: 'dark', mode: 'week' })); await page.click('nav >> text=Calendar'); await page.waitForTimeout(400); await snap('dark'); await page.click('nav >> text=Chores'); await page.waitForTimeout(300); await snap('dark-chores');
-      await page.evaluate(async () => (await import('/store.js')).saveDevice({ theme: 'light' }));
+      for (const view of ['Chores', 'Meals', 'Stars']) { await page.click(`nav >> text=${view}`); await page.waitForTimeout(350); await snap(view.toLowerCase()); }
+      await page.click('nav >> text=Calendar'); await page.click('.tools .choice >> text=Month'); await page.waitForTimeout(200); await snap('month');
       await page.click('nav >> text=Photos');
       await page.click('.tools >> text=Play');
       await page.waitForSelector('.slides img'); await page.waitForTimeout(2200);
@@ -118,16 +110,13 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
     }
     await page.context().close();
   };
-  await take(edge, 'wall', 'edge'); await take(edge, 'phone', 'edge');
+  await take('wall'); await take('phone');
   const safari = await device(edge, 'wall', { home: false });
   await safari.addInitScript(() => localStorage.setItem('roost-device', JSON.stringify({ theme: 'light' })));
   await safari.goto(`${URL_}/#join=${code.replace(/-/g, '')}`);
   await safari.waitForSelector('.steps');
   await safari.locator('.paper').screenshot({ path: `${OUT}/homesteps.png` });
   await edge.close();
-  const wk = await webkit.launch();
-  await take(wk, 'wall', 'webkit');
-  await wk.close();
   console.log('pictures:', fs.readdirSync(OUT).length, '| problems:', problems.filter((p) => !/style-src/.test(p)).join('\n') || 'none');
   process.exit(0);
 })().catch((e) => { console.error(e); console.log(problems.join('\n')); process.exit(1); });

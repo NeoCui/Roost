@@ -1,10 +1,10 @@
-import { html, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
+import { html, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
 import { people, settings } from './store.js';
 import { ANIMALS, animalOf } from './animals.js';
 
 const COLORS = [
   { name: 'Red', rgb: '196 57 50', on: '#fff' },
-  { name: 'Orange', rgb: '207 98 14', on: '#fff' },
+  { name: 'Orange', rgb: '190 86 8', on: '#fff' },
   { name: 'Yellow', rgb: '222 170 0', on: '#13262b' },
   { name: 'Green', rgb: '52 132 58', on: '#fff' },
   { name: 'Teal', rgb: '0 125 122', on: '#fff' },
@@ -75,7 +75,7 @@ export const skyIcon = (code, day = true) => {
 };
 
 /** A family member's animal, on a spot in their color. "bare" leaves the spot out, as on the wire. */
-export const Animal = ({ who, size = 44, singing, bare }) => html`
+export const Animal = ({ who, size, singing, bare }) => html`
   <span class=${`pet ${bare ? '' : 'spot'} ${who.kid ? 'kid' : ''} ${singing ? 'singing' : ''}`} style=${`${tint(who.color)};--s:${size / 16}rem`}>
     <img src=${`/animals/${animalOf(who)}.webp`} alt="" />
   </span>`;
@@ -85,8 +85,7 @@ export const Animals = ({ who, onChange }) => html`
     ${ANIMALS.map(([id, name]) => html`<button type="button" key=${id} aria-pressed=${id === animalOf(who)} onClick=${() => onChange(id)}><${Animal} bare who=${{ color: who.color, animal: id }} size=${56} />${name}</button>`)}
   </div>`;
 
-/** The family perched on a wire. */
-export function Wire({ picked, onPick, badge }) {
+export function Wire({ picked, onPick }) {
   const family = people();
   return html`
     <div class="wire" role="group" aria-label="Family">
@@ -97,7 +96,7 @@ export function Wire({ picked, onPick, badge }) {
         return html`
           <button key=${p.id} class=${`perch ${off ? 'off' : ''}`} style=${`${tint(p.color)};--sag:${(32 * t * (1 - t)).toFixed(1)}px`} aria-pressed=${picked.has(p.id)} onClick=${() => onPick(p.id)}>
             <${Animal} bare who=${p} size=${46} />
-            <span class="who">${p.name}${badge ? html` <b>${badge(p)}</b>` : ''}</span>
+            <span class="who">${p.name}</span>
           </button>`;
       })}
     </div>`;
@@ -109,15 +108,20 @@ export function Sheet({ title, onClose, children, actions, wide, high }) {
     const before = document.activeElement;
     box.current.focus();
     const onKey = (e) => e.key === 'Escape' && onClose();
+    const stay = (e) => box.current.contains(e.target) || box.current.focus();
     document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', stay);
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', stay);
       window.scrollTo(0, 0);
       if (before?.isConnected) before.focus();
     };
   }, []);
+  // People tap beside a form to put the keyboard away. That mustn't throw away what they typed.
+  const beside = (e) => e.target === e.currentTarget && !box.current.querySelector('form') && onClose();
   return html`
-    <div class=${`shade ${high ? 'high' : ''}`} onClick=${(e) => e.target === e.currentTarget && onClose()}>
+    <div class=${`shade ${high ? 'high' : ''}`} onClick=${beside}>
       <section class=${`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${box}>
         <header><h2>${title}</h2><button class="round" aria-label="Close" onClick=${onClose}><${Icon} name="close" /></button></header>
         <div class="fill">${children}</div>
@@ -126,8 +130,15 @@ export function Sheet({ title, onClose, children, actions, wide, high }) {
     </div>`;
 }
 
-export const Field = ({ label, children, hint, slim }) => html`<label class=${`field ${slim ? 'slim' : ''}`}><span>${label}</span>${children}${hint && html`<small>${hint}</small>`}</label>`;
-export const Group = ({ label, children, hint }) => html`<div class="field" role="group" aria-label=${label}><span>${label}</span>${children}${hint && html`<small>${hint}</small>`}</div>`;
+/** Asks before something is gone for good. */
+export const Confirm = ({ title, yes = 'Delete', onYes, onNo, children }) => html`
+  <${Sheet} title=${title} onClose=${onNo} actions=${html`<button class="btn soft" onClick=${onNo}>Keep it</button><button class="btn danger" onClick=${onYes}>${yes}</button>`}><p>${children}</p><//>`;
+
+// A message can be outside the part of a form that shows, so it scrolls into view.
+const reveal = (e) => e?.scrollIntoView({ block: 'nearest' });
+export const Oops = ({ children }) => html`<p class="oops" role="alert" ref=${reveal}>${children}</p>`;
+export const Field = ({ label, children, hint, slim }) => html`<label class=${`field ${slim ? 'slim' : ''}`}><span>${label}</span>${children}${hint && html`<small role="alert" ref=${reveal}>${hint}</small>`}</label>`;
+export const Group = ({ label, children }) => html`<div class="field" role="group" aria-label=${label}><span>${label}</span>${children}</div>`;
 
 export const Choice = ({ value, options, onChange, label }) => html`
   <div class="choice" role="group" aria-label=${label}>
@@ -153,14 +164,17 @@ export const Swatches = ({ value, onChange }) => html`
     ${COLORS.map((c, i) => html`<button type="button" key=${c.name} style=${tint(i)} aria-label=${c.name} aria-pressed=${i === value} onClick=${() => onChange(i)}></button>`)}
   </div>`;
 
-/** Runs one job at a time for a button, and keeps its error message. */
+/** Runs a button's job and keeps its error message. What comes next is skipped when the form was closed meanwhile. */
 export function useJob() {
   const [state, set] = useState({ busy: false, error: '' });
-  const run = async (job) => {
+  const here = useRef(true);
+  useEffect(() => () => (here.current = false), []);
+  const run = async (job, next) => {
     set({ busy: true, error: '' });
     try {
       await job();
       set({ busy: false, error: '' });
+      if (here.current) next?.();
     } catch (e) {
       set({ busy: false, error: e.message });
     }

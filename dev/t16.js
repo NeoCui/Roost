@@ -30,13 +30,13 @@ const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
     const works = async () => { await p.goto('about:blank'); await p.goto(URL_); return p.waitForSelector('.week', { timeout: 6000 }).then(() => true, () => false); };
     await p.goto(`${URL_}/#join=${code}`); await p.waitForSelector('.week'); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 0)); await p.waitForTimeout(800);
     late = (process.argv[4] ?? changed.filter((f) => f !== 'app.js').map((f) => `/${f}`).join()).split(',');
-    await works(); await p.waitForTimeout(3000);
+    assert(await works(), 'blank on the first opening during the gap'); await p.waitForTimeout(3000);
     const [alive, bad] = [await works(), await mixed()];
     console.log(`    ${engine}: opened during the gap -> app ${alive ? 'works' : 'is BLANK'}, stored a mix: ${bad.length ? 'YES' : 'no'}`);
     late = [];
     const later = await works(); console.log(`    ${engine}: opened again after the gap -> app ${later ? 'works' : 'is STILL BLANK'}, versions stored: ${Object.keys(await stored())}`);
     if (!alive || bad.length || !later) process.exitCode = 1; else {
-      await p.waitForTimeout(3000); await works(); assert.deepEqual(Object.keys(await stored()), [version(NEW)]); assert.equal((await mixed()).length, 0);
+      await p.waitForTimeout(3000); assert(await works(), 'blank after installing the update'); assert.deepEqual(Object.keys(await stored()), [version(NEW)]); assert.equal((await mixed()).length, 0);
       assert.equal(await p.evaluate(async (n) => (await (await caches.open(n)).match('/')).headers.get('content-security-policy'), 'roost-app-' + version(NEW)), rulesOf(NEW), 'the new page was stored with the old security rules');
       console.log(`  ok ${engine}: a device that updates during the gap keeps working, then gets the complete new version`);
       // Pretend the device failed to delete an older, broken version, which comes first in its storage.

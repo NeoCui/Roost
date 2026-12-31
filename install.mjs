@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const here = import.meta.dirname;
-const say = (text = '') => console.log(text);
+const say = (text) => console.log(text);
 const stop = (text) => {
   say(`\n${text}`);
   process.exit(1);
@@ -14,7 +14,8 @@ const stop = (text) => {
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 19)) stop(`Your Node.js (${process.versions.node}) is too old. Install the current version from https://nodejs.org, then try again.`);
 
-if (!existsSync(join(here, 'node_modules', 'wrangler'))) {
+// npm writes this file last, so a download that was cut short starts again.
+if (!existsSync(join(here, 'node_modules', '.package-lock.json'))) {
   say('Step 1 of 3: getting the upload tool. This takes about a minute.\n');
   const npm = spawnSync('npm ci --ignore-scripts --no-audit --no-fund --loglevel=error', { cwd: here, stdio: 'inherit', shell: true });
   if (npm.status !== 0) stop('The upload tool couldn\u2019t be downloaded. Check your internet connection, then double-click install.cmd again.');

@@ -42,7 +42,7 @@ const pin = async (p) => { await p.waitForSelector('.keys'); for (const n of '24
   await wall.evaluate(() => window.__held.play()); await until(wall, () => window.__held.playState === 'finished'); await shot(wall, '101-after');
   const [half, whole] = [light('100-halfway'), light('101-after')];
   assert(whole > 200 && Math.abs(half - whole) < 3, `${half} vs ${whole}`); ok(`the screen stays as bright halfway through (${half.toFixed(1)} and ${whole.toFixed(1)} of 255)`);
-  await wall.evaluate(async () => { const s = await import('/store.js'); s.changed(); s.changed(); await new Promise((r) => setTimeout(r, 100)); });
+  await wall.evaluate(async () => { const s = await import('/store.js'); s.saveDevice({}); s.saveDevice({}); await new Promise((r) => setTimeout(r, 100)); });
   assert(await wall.locator('.slides img').count() > 0); ok('the clock and other updates leave the photos alone');
   await wall.click('.rest'); await wall.waitForSelector('.rest', { state: 'detached' });
   await wall.evaluate(() => { const Real = window.Image; window.__made = 0; window.Image = function () { window.__made++; return new Real(); }; });
@@ -93,6 +93,8 @@ const pin = async (p) => { await p.waitForSelector('.keys'); for (const n of '24
   now.status = 503;
   await kitchen.evaluate(async () => (await import('/store.js')).refreshWeather()); await kitchen.waitForTimeout(400);
   assert(await kitchen.isVisible('.weather')); assert.equal(await kitchen.locator('header >> text=isn\u2019t loading').count(), 0); ok('a later failure keeps the last forecast');
+  await kitchen.evaluate(async () => { const s = await import('/store.js'); s.store.weather.at -= 3 * 3600000; s.saveDevice({}); });
+  await kitchen.waitForSelector('header >> text=isn\u2019t loading'); assert.equal(await kitchen.locator('.weather').count(), 0); ok('but not for longer than two hours');
   now.status = 200;
   await sync([{ id: 'settings', kind: 'setting', data: { firstDay: 0, fahrenheit: true, hour24: false } }]);
   const locked = await open('wall', noWorker, service);

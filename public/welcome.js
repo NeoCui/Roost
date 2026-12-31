@@ -1,7 +1,7 @@
 import { html, useEffect, useState } from './vendor/preact-htm.js';
 import { join, start } from './store.js';
 import { freeAnimal } from './animals.js';
-import { Animal, Animals, Choice, Field, Group, Icon, Swatches, freeColor, isHomeScreen, isIos, tint, useJob } from './ui.js';
+import { Animal, Animals, Choice, Field, Group, Icon, Oops, Swatches, freeColor, isHomeScreen, isIos, tint, useJob } from './ui.js';
 
 const Page = ({ title, children }) => html`<div class="page"><div class="paper"><h1>${title}</h1>${children}</div></div>`;
 
@@ -14,7 +14,9 @@ const linkCode = () => location.hash.match(/^#join=([0-9A-Za-z-]+)/)?.[1] ?? '';
 /** The steps for putting Roost on an iPad or iPhone Home Screen. The code travels in the address, so the new icon can join by itself. */
 export function HomeSteps({ code }) {
   useEffect(() => {
-    if (code) history.replaceState(null, '', `/#join=${code}`);
+    if (!code) return;
+    history.replaceState(null, '', `/#join=${code}`);
+    return () => history.replaceState(null, '', '/');
   }, []);
   return html`
     <ol class="steps">
@@ -65,7 +67,7 @@ export function Start({ onDone }) {
         <button class="btn soft" type="submit"><${Icon} name="plus" />Add another person</button>
       </form>
       ${family.length > 0 && html`<p class="hint">Tap someone on the wire to remove them.</p>`}
-      ${job.error && html`<p class="oops" role="alert">${job.error}</p>`}
+      ${job.error && html`<${Oops}>${job.error}<//>`}
       <button class="btn large" disabled=${job.busy} onClick=${finish}>${job.busy ? 'Setting up\u2026' : 'Start using Roost'}</button>
     <//>`;
 }

@@ -55,11 +55,11 @@ td:first-child { width: 34%; font-weight: 600; }
   <header><img src="../public/icons/icon-512.png" alt="">Roost</header>
   <h1>Turn your iPad mini 4 into a family wall calendar</h1>
   <p class="lead">Calendar, chores, meals, lists and photos for the whole family. No yearly fee.</p>
-  <div class="ipad"><img src="guide/edge-wall-week.png" alt="Roost showing a family's week on an iPad"></div>
+  <div class="ipad"><img src="guide/wall-week.png" alt="Roost showing a family's week on an iPad"></div>
   <div class="cards">
     <div class="card"><h3>What you need</h3><ul>
       <li>The iPad mini 4 and its charger</li>
-      <li>This Windows PC, with the <b>Roost</b> folder in Downloads</li>
+      <li>A Windows PC with Node.js (free, from nodejs.org) and the unzipped <b>Roost</b> folder</li>
       <li>An email address for a free Cloudflare account</li></ul></div>
     <div class="card"><h3>What you&rsquo;ll do</h3><ul>
       <li>Part 1: Put Roost online</li>
@@ -77,7 +77,7 @@ td:first-child { width: 34%; font-weight: 600; }
   <div class="cols" style="grid-template-columns: 1fr 2.65in">
     <ol class="steps">
       <li><i>1</i><strong>Make a free Cloudflare account</strong>Go to <a href="https://dash.cloudflare.com/sign-up">dash.cloudflare.com/sign-up</a>. Then open the email Cloudflare sends you and confirm your address. You don&rsquo;t need a credit card.</li>
-      <li><i>2</i><strong>Double-click install.cmd</strong>It&rsquo;s in Downloads, in the <b>Roost</b> folder. A black window opens and works through three steps.</li>
+      <li><i>2</i><strong>Double-click install.cmd</strong>If Windows says it protected your PC, choose <b>More info</b>, then <b>Run anyway</b>. A black window works through three steps.</li>
       <li><i>3</i><strong>Sign in when your browser opens</strong>Choose <b>Allow</b> or <b>Authorize</b>, then go back to the black window.</li>
       <li><i>4</i><strong>Choose a web address, if it asks</strong>Press <b>y</b>. Type a short name in small letters, such as <b>maple-house</b>, and press Enter. Then press <b>y</b> again. Your address becomes <b style="white-space: nowrap">roost.maple-house.workers.dev</b>.</li>
       <li><i>5</i><strong>Add your family</strong>Roost opens in your browser. Give each person a name, a color and an animal. Then choose <b>Start using Roost</b>.</li>
@@ -86,7 +86,7 @@ td:first-child { width: 34%; font-weight: 600; }
   </div>
   <div class="cols" style="grid-template-columns: 3.15in 1fr; margin-top: .08in; align-items: center">
     <div class="example"><img class="shot" src="guide/qr.png" alt="The square code for joining"><span>Example</span></div>
-    <div class="note"><h3>Leave this on the screen</h3><p>Your PC now shows a square code like this one. You&rsquo;ll scan it with the iPad in Part 3.</p><p>If you close it, get it back in Roost: <span class="path">Settings &gt; Add a phone or tablet</span>.</p></div>
+    <div class="note"><h3>Leave this on the screen</h3><p>You&rsquo;ll scan this square code with the iPad in Part 3. If you close it, it&rsquo;s in Roost under <span class="path">Settings &gt; Add a phone or tablet</span>.</p><p><b>Write down the family code under it.</b> If every device ever loses it, nobody can get back in.</p></div>
   </div>
   <footer><span>Roost setup guide</span><span>2</span></footer>
 </section>
@@ -137,8 +137,8 @@ td:first-child { width: 34%; font-weight: 600; }
   </ol>
   <p style="margin: .1in 0">When nobody touches it, Roost looks after the screen. You can change this in Roost, under <span class="path">Settings &gt; This screen</span>. <b>Larger text</b> is there too.</p>
   <div class="cols" style="grid-template-columns: 2.4in 2.4in; gap: .3in; justify-content: center">
-    <div><img class="shot" src="guide/edge-wall-slideshow.png" alt="Photos playing full screen"><p class="caption">After 5 minutes, it plays your photos</p></div>
-    <div><img class="shot" src="guide/edge-wall-night.png" alt="A dim clock on a black screen"><p class="caption">From 9:30 PM to 6 AM, it goes dark</p></div>
+    <div><img class="shot" src="guide/wall-slideshow.png" alt="Photos playing full screen"><p class="caption">After 5 minutes, it plays your photos</p></div>
+    <div><img class="shot" src="guide/wall-night.png" alt="A dim clock on a black screen"><p class="caption">From 9:30 PM to 6 AM, it goes dark</p></div>
   </div>
   <footer><span>Roost setup guide</span><span>4</span></footer>
 </section>
@@ -156,14 +156,14 @@ td:first-child { width: 34%; font-weight: 600; }
         <tr><td>Parent lock</td><td>Choose <b>Set a PIN</b>. Kids can still tick off chores, but not change settings, chores or rewards.</td></tr>
       </table>
     </div>
-    <div><img class="shot" src="guide/edge-phone-week.png" alt="Roost on a phone"><p class="caption">The same Roost, on a phone</p></div>
+    <div><img class="shot" src="guide/phone-week.png" alt="Roost on a phone"><p class="caption">The same Roost, on a phone</p></div>
   </div>
   <p style="margin: .1in 0 .16in"><b>To get photos from an iPhone onto the iPad:</b> On the iPad, swipe down from the top right corner, hold down the box with the airplane, tap <b>AirDrop</b> and choose <b>Everyone</b>. On the iPhone, select the photos, tap <b>Share</b>, then <b>AirDrop</b>, then the iPad. Accept them on the iPad, then set AirDrop back to <b>Receiving Off</b>.</p>
   <h3 style="margin-top: .3in">What else is on the wall</h3>
   <div class="tour">
-    <div><img class="shot" src="guide/edge-wall-chores.png" alt="Chores"><p class="caption">Chores by time of day</p></div>
-    <div><img class="shot" src="guide/edge-wall-stars.png" alt="Stars and rewards"><p class="caption">Stars and rewards</p></div>
-    <div><img class="shot" src="guide/edge-wall-meals.png" alt="Meals"><p class="caption">Meals for the week</p></div>
+    <div><img class="shot" src="guide/wall-chores.png" alt="Chores"><p class="caption">Chores by time of day</p></div>
+    <div><img class="shot" src="guide/wall-stars.png" alt="Stars and rewards"><p class="caption">Stars and rewards</p></div>
+    <div><img class="shot" src="guide/wall-meals.png" alt="Meals"><p class="caption">Meals for the week</p></div>
   </div>
   <footer><span>Roost setup guide</span><span>5</span></footer>
 </section>
@@ -182,7 +182,7 @@ td:first-child { width: 34%; font-weight: 600; }
     <p>Events you add in Roost appear on every device that has Roost. To see them in your phone&rsquo;s own calendar app as well, choose <b>See Roost events on your phone</b>.</p>
     <p>Treat calendar links like passwords, and don&rsquo;t connect a work calendar unless your employer allows it.</p>
   </div>
-  <div class="cols" style="grid-template-columns: 4.3in; justify-content: center; margin-top: .24in"><div><img class="shot" src="guide/edge-wall-month.png" alt="The month view"><p class="caption">Every calendar together, in the month view</p></div></div>
+  <div class="cols" style="grid-template-columns: 4.3in; justify-content: center; margin-top: .24in"><div><img class="shot" src="guide/wall-month.png" alt="The month view"><p class="caption">Every calendar together, in the month view</p></div></div>
   <footer><span>Roost setup guide</span><span>6</span></footer>
 </section>
 
@@ -197,18 +197,23 @@ td:first-child { width: 34%; font-weight: 600; }
     <tr><td>A calendar shows an error</td><td>In Roost&rsquo;s Settings, tap that calendar and paste its link again.</td></tr>
     <tr><td>The clock is wrong</td><td>On the iPad, go to <span class="path">Settings &gt; General &gt; Date &amp; Time</span> and choose your time zone.</td></tr>
     <tr><td>The screen is black in the evening</td><td>That&rsquo;s night mode. Tap the screen to wake it.</td></tr>
-    <tr><td>Someone lost a phone</td><td>Go to <span class="path">Settings &gt; Sign out every other device</span>. Then add your devices again with the new code, including the wall iPad.</td></tr>
+    <tr><td>Someone lost a phone</td><td>Go to <span class="path">Settings &gt; Sign out every other device</span>. Then add your other devices again with the new code. Phones that show Roost events in their own calendar app need the new link too.</td></tr>
   </table>
+  <footer><span>Roost setup guide</span><span>7</span></footer>
+</section>
 
-  <h2 style="margin-top: .34in">Good to know</h2>
+<section class="page">
+  <h2>Good to know</h2>
   <table style="margin-top: .08in">
     <tr><td>Cost</td><td>Cloudflare&rsquo;s free plan allows 100,000 requests a day. A wall iPad that&rsquo;s always on uses about 9% of that. If you ever went over, Roost would pause until the next day. It wouldn&rsquo;t send you a bill.</td></tr>
-    <tr><td>Your data</td><td>It&rsquo;s stored in your own Cloudflare account, and only devices with your family code can open it. Photos never go there: they stay on the iPad.</td></tr>
+    <tr><td>Your data</td><td>It&rsquo;s stored in your own Cloudflare account, and a device needs your family code to open it. Anyone with your calendar link for phones can see your events. Your town and the places you type go to free weather and map services. Photos stay on the iPad.</td></tr>
+    <tr><td>How far back</td><td>Meals, ticked chores and used rewards are deleted after two months. Stars and events stay.</td></tr>
+    <tr><td>Giving away the iPad</td><td>In Roost, go to <span class="path">Settings &gt; Remove Roost from this device</span>. Then delete its icon from the Home Screen, because it holds your family code.</td></tr>
     <tr><td>Updates</td><td>If you get a newer Roost folder, double-click its install.cmd. Your family&rsquo;s data stays.</td></tr>
     <tr><td>What it doesn&rsquo;t do</td><td>It doesn&rsquo;t read events from emails or flyers, or order groceries.</td></tr>
     <tr><td>How it was tested</td><td>On a PC, with a Safari 15 engine at the iPad mini&rsquo;s screen size. It hasn&rsquo;t been tried on a real iPad mini 4 yet.</td></tr>
   </table>
-  <footer><span>Roost setup guide</span><span>7</span></footer>
+  <footer><span>Roost setup guide</span><span>8</span></footer>
 </section>
 
 </body>

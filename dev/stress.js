@@ -1,4 +1,5 @@
 const { webkit, URL_, device, shot, problems } = require('./kit');
+const assert = require('assert');
 const fs = require('fs');
 const code = fs.readFileSync('code.txt', 'utf8').replace(/-/g, '');
 (async () => {
@@ -6,7 +7,7 @@ const code = fs.readFileSync('code.txt', 'utf8').replace(/-/g, '');
   const cookie = j.headers.getSetCookie()[0].split(';')[0];
   const sync = async (ops) => (await fetch(URL_ + '/api/sync', { method: 'POST', headers: { cookie }, body: JSON.stringify({ since: 1e9, ops }) })).json();
   let noisy = true, noise = 0;
-  (async () => { while (noisy) { await sync([{ id: 'x-noise', kind: 'item', data: { list: 'list-todo', text: `noise ${noise++}`, at: 1 } }]); await new Promise((r) => setTimeout(r, 60)); } })();
+  const writer = (async () => { while (noisy) { await sync([{ id: 'x-noise', kind: 'item', data: { list: 'list-todo', text: `noise ${noise++}`, at: 1 } }]); await new Promise((r) => setTimeout(r, 60)); } })();
   { const all = (await sync([])).recs; await sync(all.filter((r) => r.kind === 'person' && /^Guest/.test(r.data.name)).map((r) => ({ id: r.id, kind: 'person', data: null }))); }
   const browser = await webkit.launch();
   const wall = await device(browser, 'wall');
@@ -34,11 +35,12 @@ const code = fs.readFileSync('code.txt', 'utf8').replace(/-/g, '');
     if (!(await wall.isVisible(`.wire >> text="${name}"`))) { bad++; console.log(`run ${i}: vanished after syncing`); continue; }
     await wall.click(`.part .rows >> text="${name}"`);
     await wall.click('.sheet >> text=Remove');
+    await wall.click('.sheet .btn.danger');
     await wall.waitForSelector(`.wire >> text="${name}"`, { state: 'detached', timeout: 2000 }).catch(() => { bad++; console.log(`run ${i}: not removed`); });
   }
   noisy = false;
+  await writer;
   await sync([{ id: 'x-noise', kind: 'item', data: null }]);
-  // change something and leave at once
   let lost = 0;
   for (let i = 0; i < 6; i++) {
     const text = `Quick ${Date.now()}`;
@@ -48,14 +50,21 @@ const code = fs.readFileSync('code.txt', 'utf8').replace(/-/g, '');
     await wall.reload();
     await wall.waitForSelector('.week');
     await wall.click('nav >> text=Lists');
-    if (!(await wall.isVisible(`.item >> text=${text}`))) lost++;
-    await wall.waitForTimeout(600);
-    const all = (await sync([])).recs;
-    if (!all.some((r) => r.data?.text === text)) lost++;
-    await sync(all.filter((r) => r.data?.text === text).map((r) => ({ id: r.id, kind: 'item', data: null })));
+    const local = await wall.isVisible(`.item >> text=${text}`);
+    let saved = [];
+    for (let n = 0; n < 50 && !saved.length; n++) {
+      saved = (await sync([])).recs.filter((r) => r.data?.text === text);
+      if (!saved.length) await wall.waitForTimeout(100);
+    }
+    if (!local || !saved.length) lost++;
+    await sync(saved.map((r) => ({ id: r.id, kind: 'item', data: null })));
   }
   console.log('changes lost when leaving at once:', lost, 'of 6');
   console.log('bad:', bad, 'of 40; noise:', noise);
+  assert(noise > 0);
+  assert.equal(bad, 0, 'a person was not added or removed under load');
+  assert.equal(lost, 0, 'an item was lost on reload or never reached the server');
+  console.log('  ok changes survive background writes and immediate reloads');
   console.log(problems.filter((p) => !/style-src/.test(p)).join('\n'));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -229,8 +229,7 @@ const ANIMALS = {
     blush(p,vec2(.50,1.24),.135);eyes(p,vec2(.35,1.46),.082);`; },
 };
 
-module.exports = { names: Object.keys(ANIMALS) };
-if (require.main === module) (async () => {
+(async () => {
   const size = Number(process.argv[3] || 512);
   const want = (process.argv[2] || 'all') === 'all' ? Object.keys(ANIMALS).filter((n) => !n.startsWith('icon')) : process.argv[2].split(',');
   const out = path.join(__dirname, 'clay');

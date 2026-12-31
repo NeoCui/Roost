@@ -37,7 +37,10 @@ const code = fs.readFileSync(__dirname + '/code.txt', 'utf8').replace(/-/g, '');
     await page.waitForTimeout(250);
     await shot(page, `44-${kind}-event`);
     const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, [...document.querySelectorAll('.app *')].filter((e) => !e.closest('.wire, .counts, svg') && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 5)]);
-    console.log(kind, 'width', JSON.stringify(wide));
+    assert(wide[0] <= wide[1], `${kind}: ${JSON.stringify(wide)}`);
+    const save = await page.locator('button[form=event]').boundingBox();
+    assert(save && save.x >= 0 && save.x + save.width <= wide[1], `${kind}: Save event is cut off`);
+    console.log('  ok', kind, 'event form fits');
   }
   console.log('problems:', problems.filter((p) => !/style-src/.test(p)).join('\n') || 'none');
   await browser.close();
