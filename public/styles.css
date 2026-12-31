@@ -61,8 +61,8 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .head { grid-area: head; display: flex; align-items: center; gap: 1.35rem; min-width: 0; padding: .6rem 0 .4rem 1.1rem; }
 .clocks { display: grid; gap: .15rem; }
 .time { display: flex; align-items: baseline; gap: .3rem; }
-.other { color: var(--soft); font-size: .875rem; line-height: 1.15; white-space: nowrap; }
-.other b { color: var(--ink); }
+.second { color: var(--soft); font-size: .875rem; line-height: 1.15; white-space: nowrap; }
+.second b { color: var(--ink); }
 .time b { font-size: 3.1rem; line-height: 1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .time small, .weather small { color: var(--soft); font-size: .9375rem; font-weight: 600; }
 .date { color: var(--soft); white-space: nowrap; }
@@ -412,9 +412,11 @@ summary { font-weight: 600; cursor: pointer; }
 .big-clock { position: absolute; left: 2rem; bottom: 1.75rem; line-height: 1.1; text-shadow: 0 1px 10px rgb(0 0 0 / .65); }
 .big-clock > b { font-size: 4.5rem; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .big-clock > small { margin-left: .4rem; font-size: 1.375rem; font-weight: 600; }
-.big-clock span { display: block; font-size: 1.375rem; font-weight: 600; }
-.big-clock .other { margin-top: .3rem; color: inherit; font-size: 1.125rem; }
-.big-clock .other b { color: inherit; }
+.big-clock > span { display: block; font-size: 1.375rem; font-weight: 600; }
+.big-clock > span ~ span { margin-top: .3rem; color: inherit; font-size: 1.125rem; white-space: normal; }
+.big-clock .second b { color: inherit; }
+/* Keeps the small lines readable on a bright photo. */
+.slides .big-clock > span { text-shadow: 0 0 2px #000, 0 0 5px rgb(0 0 0 / .7), 0 1px 10px rgb(0 0 0 / .65); }
 .night { display: grid; place-items: center; }
 .night .big-clock { position: static; color: #48585a; text-align: center; text-shadow: none; }
 .night .big-clock > b { font-size: 8rem; font-weight: 300; }

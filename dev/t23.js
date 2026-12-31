@@ -46,7 +46,7 @@ const texts = (page, selector) => page.locator(selector).allInnerTexts().then((a
 
   console.log('on the wall');
   const wall = await open('wall', '2026-12-29T16:12:00-08:00');
-  assert.deepEqual(await texts(wall, '.other'), ['China 8:12 AM Wed']);
+  assert.deepEqual(await texts(wall, '.second'), ['China 8:12 AM Wed']);
   assert.deepEqual(await texts(wall, '.hour >> nth=0'), ['8 AM']); ok('China\u2019s time is under the clock, and the week keeps its own hours');
   assert.deepEqual(await texts(wall, '.bar'), ['New Year\u2019s Day', 'Days off in China']);
   assert.equal(await wall.getAttribute('.bar >> text=New Year >> .flags', 'aria-label'), 'US and China');
@@ -71,9 +71,31 @@ const texts = (page, selector) => page.locator(selector).allInnerTexts().then((a
   await wall.click('.tools .choice >> text=Schedule');
   assert.deepEqual((await texts(wall, '.ev.holiday')).filter((t) => /Chinese|to Sat/.test(t)), ['Chinese New Year\u2019s Eve', 'Chinese New Year', 'Days off in China to Sat, Feb 13']); ok('Schedule lists a long break once');
 
+  console.log('with the photos');
+  await wall.click('nav >> text=Photos');
+  await wall.setInputFiles('input[type=file]', `${__dirname}/photos/a-sunset.jpg`);
+  await wall.waitForSelector('.album img');
+  await wall.click('.tools >> text=Play');
+  await wall.waitForSelector('.slides img');
+  const after = async (days) => {
+    await wall.evaluate((days) => {
+      window.__skip += days * 86400000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, days);
+    await wall.waitForTimeout(200);
+    return (await texts(wall, '.slides .big-clock > span')).slice(2);
+  };
+  assert.deepEqual(await after(0), ['New Year\u2019s Day in 3 days']);
+  assert.equal(await wall.getAttribute('.slides .flags', 'aria-label'), 'US and China');
+  assert.deepEqual(await after(2), ['New Year\u2019s Day tomorrow']);
+  assert.deepEqual(await after(1), ['New Year\u2019s Day']);
+  assert.deepEqual(await after(1), ['Martin Luther King Jr. Day in 16 days', 'Days off in China to Sunday']);
+  assert.deepEqual(await after(2), ['Martin Luther King Jr. Day in 14 days', 'Chinese New Year\u2019s Eve in 32 days']); ok('today\u2019s holiday or the next one shows, for each country');
+  await wall.click('.rest');
+
   console.log('when the US changes its clocks');
   const spring = await open('wall', '2027-03-13T10:30:00-08:00');
-  assert.deepEqual(await texts(spring, '.other'), ['China 2:30 AM Sun']);
+  assert.deepEqual(await texts(spring, '.second'), ['China 2:30 AM Sun']);
   await spring.click('[aria-label=Later]');
   await spring.click('.timed >> text=Call in spring');
   await spring.waitForSelector('text=China: Tuesday, March 16, 12 AM to 1 AM'); ok('China is one hour closer, and its clock stays right');
@@ -81,7 +103,7 @@ const texts = (page, selector) => page.locator(selector).allInnerTexts().then((a
   console.log('on a trip to China');
   // Not the wall screen: that one hangs at home and sets the family's time zone.
   const trip = await open('upright', '2026-12-29T16:12:00-08:00', { zone: 'Asia/Shanghai', look: { wall: false } });
-  await trip.waitForSelector('.other >> text=US 4:12 PM Tue');
+  await trip.waitForSelector('.second >> text=US 4:12 PM Tue');
   await trip.click('.timed >> text=Call Grandma');
   assert.equal(await trip.locator('.sheet >> text=China:').count(), 0); ok('the second clock is the one at home, and events keep their times');
 
@@ -94,7 +116,7 @@ const texts = (page, selector) => page.locator(selector).allInnerTexts().then((a
   assert.equal(await phone.getAttribute('.ev.holiday .flags', 'aria-label'), 'US');
   await wall.click('.switch >> text=US holidays');
   await wall.click('.switch >> text=China time');
-  await phone.waitForSelector('.other', { state: 'detached', timeout: 15000 });
+  await phone.waitForSelector('.second', { state: 'detached', timeout: 15000 });
   assert.equal(await phone.locator('.holiday').count(), 0); ok('turn each part off on every device');
 
   console.log('problems:', problems.filter((p) => !/style-src/.test(p)).join('\n') || 'none');

@@ -1,7 +1,8 @@
 import { html, useEffect, useRef } from './vendor/preact-htm.js';
+import { holidays } from './holidays.js';
 import { photos, settings } from './store.js';
-import { clock, say } from './time.js';
-import { OtherClock } from './ui.js';
+import { addDays, clock, daysBetween, say, today } from './time.js';
+import { Flags, OtherClock } from './ui.js';
 
 const SLIDE = 12000;
 
@@ -10,10 +11,23 @@ export const isNight = (now, { nightFrom, nightTo }) => {
   return nightFrom > nightTo ? t >= nightFrom || t < nightTo : t >= nightFrom && t < nightTo;
 };
 
-const Clock = ({ now }) => {
+const Clock = ({ now, children }) => {
   const { time, half } = clock(now, settings().hour24);
-  return html`<p class="big-clock"><b>${time}</b>${half && html`<small>${half}</small>`}<span>${say(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span><${OtherClock} now=${now} /></p>`;
+  return html`<p class="big-clock"><b>${time}</b>${half && html`<small>${half}</small>`}<span>${say(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span><${OtherClock} now=${now} />${children}</p>`;
 };
+
+/** For each country, today's holiday or else the next one. */
+function Holidays() {
+  const day = today();
+  const list = holidays(day, addDays(day, 61), settings()).sort((a, b) => (a.first < b.first ? -1 : 1));
+  // The unnamed days of a break only count once they're here.
+  const next = ['us', 'china'].map((country) => list.find((h) => h.of.includes(country) && (!h.rest || h.first <= day)));
+  return [...new Set(next)].filter(Boolean).map((h) => {
+    const days = daysBetween(day, h.first);
+    const when = days > 1 ? `in ${days} days` : days === 1 ? 'tomorrow' : h.last > day ? `to ${say(h.last, { weekday: 'long' })}` : '';
+    return html`<span key=${h.title}><${Flags} of=${h.of} /> ${h.title} ${when}</span>`;
+  });
+}
 
 export const Night = ({ now, onWake }) => html`<button class="rest night" aria-label="Wake the screen" onClick=${onWake}><${Clock} now=${now} /></button>`;
 
@@ -60,6 +74,6 @@ export function Slideshow({ now, onWake }) {
   return html`
     <button class="rest slides" aria-label="Back to the calendar" onClick=${onWake}>
       <span ref=${frame}></span>
-      <${Clock} now=${now} />
+      <${Clock} now=${now}><${Holidays} /><//>
     </button>`;
 }

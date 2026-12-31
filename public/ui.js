@@ -89,7 +89,7 @@ export function OtherClock({ now }) {
   if (!other) return null;
   const there = textIn(other.zone, now);
   const { time, half } = clock(there, settings().hour24);
-  return html`<span class="other">${other.name} <b>${time} ${half}</b> ${say(there.slice(0, 10), { weekday: 'short' })}</span>`;
+  return html`<span class="second">${other.name} <b>${time} ${half}</b> ${say(there.slice(0, 10), { weekday: 'short' })}</span>`;
 }
 
 /** A family member's animal, on a spot in their color. "bare" leaves the spot out, as on the wire. */

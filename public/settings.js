@@ -54,7 +54,7 @@ export function Settings({ open }) {
         <button class="btn soft" onClick=${() => open(() => html`<${TownForm} open=${open} />`)}><${Icon} name="pin" />${s.place ? `Weather for ${s.place.name}` : 'Set your town for weather'}</button>
       <//>
 
-      <${Part} title="US and China" note="Holidays show in the calendar, and China\u2019s time at the top of the screen.">
+      <${Part} title="US and China" note="Holidays show in the calendar and with your photos. China\u2019s time is at the top of the screen.">
         <${Switch} on=${s.usHolidays} onChange=${(usHolidays) => saveSettings({ usHolidays })}>US holidays<//>
         <${Switch} on=${s.chinaHolidays} onChange=${(chinaHolidays) => saveSettings({ chinaHolidays })}>China holidays<//>
         <${Switch} on=${s.chinaTime} onChange=${(chinaTime) => saveSettings({ chinaTime })}>China time<//>
