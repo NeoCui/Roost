@@ -1,0 +1,21 @@
+node_modules/
+.wrangler/
+
+# Made by install.cmd and build.mjs
+my-roost-address.txt
+public/sw.js
+
+# Made by the tests and tools
+dev/state*/
+dev/shots/
+dev/older/
+dev/oldserver/
+dev/live/
+dev/zip/
+dev/clay/
+dev/edgeprofile/
+dev/guide.pdf
+dev/code.txt
+dev/wall.json
+dev/desk.json
+__pycache__/

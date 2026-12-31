@@ -1,0 +1,11 @@
+{
+  "name": "roost-dev",
+  "private": true,
+  "description": "Tests and tools for Roost.",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.22.2"
+  }
+}

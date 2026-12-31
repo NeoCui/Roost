@@ -1,0 +1,15 @@
+{
+  "name": "roost-family-board",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A family wall calendar for an old iPad: calendar, chores, meals, lists and photos.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "wrangler dev",
+    "deploy": "node install.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

@@ -1,0 +1,219 @@
+import { html, useEffect, useState } from './vendor/preact-htm.js';
+import { all, changed, familyCode, findPlaces, get, leave, newId, people, photos, put, refreshWeather, remove, replaceCode, saveCalendar, saveDevice, saveSettings, settings, showCode, store } from './store.js';
+import { Animal, Animals, Choice, Field, Group, Icon, People, PinPad, Sheet, Swatches, Switch, freeColor, isHomeScreen, isIos, lockHash, lockNow, tint, useJob } from './ui.js';
+import { HomeSteps } from './welcome.js';
+import { animalOf, freeAnimal } from './animals.js';
+
+const Part = ({ title, children, note }) => html`<section class="part"><h2>${title}</h2>${note && html`<p class="hint">${note}</p>`}${children}</section>`;
+
+export function Settings({ open }) {
+  const s = settings();
+  const d = store.device;
+  const cals = all('cal');
+  return html`
+    <div class="tools"><h1>Settings</h1></div>
+    <div class="scroll"><div class="settings"><div>
+      <${Part} title="Family" note="Tap a name to change its animal or color.">
+        <ul class="rows">${people().map((p) => html`<li key=${p.id}><button onClick=${() => open(() => html`<${PersonForm} id=${p.id} open=${open} />`)}><${Animal} who=${p} size=${42} />${p.name}<small>${p.kid ? 'Kid' : 'Grown-up'}</small></button></li>`)}</ul>
+        <button class="btn soft" onClick=${() => open(() => html`<${PersonForm} open=${open} />`)}><${Icon} name="plus" />Person</button>
+      <//>
+
+      <${Part} title="Connected calendars" note="Events from Google, iCloud, Outlook and others show up here by themselves.">
+        <ul class="rows">${cals.map((c) => {
+          const feed = store.feeds[c.id];
+          const who = c.person && get(c.person);
+          return html`<li key=${c.id}><button onClick=${() => open(() => html`<${CalendarForm} id=${c.id} open=${open} />`)}><i class="dot" style=${who ? tint(who.color) : ''}></i>${c.name}<small class=${feed?.error ? 'bad' : ''}>${feed?.error || `${who ? who.name : 'Everyone'} \u00b7 ${c.from}`}</small></button></li>`;
+        })}</ul>
+        <button class="btn soft" onClick=${() => open(() => html`<${CalendarForm} open=${open} />`)}><${Icon} name="plus" />Calendar</button>
+        <button class="btn soft" onClick=${() => open(() => html`<${ShareForm} open=${open} />`)}>See Roost events on your phone</button>
+      <//>
+
+      <${Part} title="Phones and tablets" note="Everyone in the family can use the same Roost.">
+        <button class="btn" onClick=${() => open(() => html`<${AddDevice} open=${open} />`)}><${Icon} name="phone" />Add a phone or tablet</button>
+        ${isIos && !isHomeScreen && html`<button class="btn soft" onClick=${() => open(() => html`<${Sheet} title="Put Roost on this Home Screen" onClose=${() => open(null)}><${HomeSteps} code=${familyCode()} /><//>`)}>Put Roost on this Home Screen</button>`}
+        <button class="btn soft" onClick=${() => open(() => html`<${NewCode} open=${open} />`)}>Sign out every other device</button>
+        <button class="btn soft danger" onClick=${() => open(() => html`<${Leave} open=${open} />`)}>Remove Roost from this device</button>
+      <//>
+
+      </div><div>
+      <${Part} title="This screen">
+        <${Switch} on=${d.wall} onChange=${(wall) => saveDevice({ wall })}>This is the family\u2019s wall screen<//>
+        ${d.wall && html`
+          <${Field} label="Play photos when nobody touches it for"><select onChange=${(e) => saveDevice({ slides: Number(e.target.value) })}>${[[0, 'Never play photos'], [2, '2 minutes'], [5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes']].map(([v, t]) => html`<option value=${v} selected=${v === d.slides}>${t}</option>`)}</select><//>
+          <${Switch} on=${d.night} onChange=${(night) => saveDevice({ night })}>Go dark at night<//>
+          ${d.night && html`<div class="row"><${Field} label="From"><input type="time" value=${s.nightFrom} onInput=${(e) => e.target.value && saveSettings({ nightFrom: e.target.value })} /><//><${Field} label="Until"><input type="time" value=${s.nightTo} onInput=${(e) => e.target.value && saveSettings({ nightTo: e.target.value })} /><//></div>`}`}
+        <${Switch} on=${d.big} onChange=${(big) => saveDevice({ big })}>Larger text<//>
+        <${Group} label="Colors"><${Choice} label="Colors" value=${d.theme} onChange=${(theme) => saveDevice({ theme })} options=${[['auto', 'Follow the sun'], ['light', 'Light'], ['dark', 'Dark']]} /><//>
+      <//>
+
+      <${Part} title="Calendar and weather">
+        <${Group} label="Week starts on"><${Choice} label="Week starts on" value=${s.firstDay} onChange=${(firstDay) => saveSettings({ firstDay })} options=${[[0, 'Sunday'], [1, 'Monday']]} /><//>
+        <${Group} label="Clock"><${Choice} label="Clock" value=${s.hour24} onChange=${(hour24) => saveSettings({ hour24 })} options=${[[false, '7:30 PM'], [true, '19:30']]} /><//>
+        <${Group} label="Temperature"><${Choice} label="Temperature" value=${s.fahrenheit} onChange=${(fahrenheit) => { saveSettings({ fahrenheit }); refreshWeather(); }} options=${[[true, '\u00b0F'], [false, '\u00b0C']]} /><//>
+        <button class="btn soft" onClick=${() => open(() => html`<${PlaceForm} open=${open} />`)}><${Icon} name="pin" />${s.place ? `Weather for ${s.place.name}` : 'Set your town for weather'}</button>
+      <//>
+
+      <${Part} title="Parent lock" note="Keeps kids out of settings, rewards and chore changes. It\u2019s a child lock, not strong security.">
+        ${s.lock
+          ? html`<button class="btn soft" onClick=${() => { saveSettings({ lock: null }); }}>Turn off the lock</button>`
+          : html`<button class="btn soft" onClick=${() => open(() => html`<${PinPad} title="Choose a 4-digit PIN" onClose=${() => open(null)} onPin=${async (pin) => { saveSettings({ lock: await lockHash(pin) }); lockNow(); open(null); return true; }} />`)}>Set a PIN</button>`}
+      <//>
+      </div>
+      <p class="hint about">Roost uses Preact, htm, ical.js and qrcode-generator, weather from Open-Meteo.com, ZIP codes from GeoNames.org and places from OpenStreetMap. Licenses are in the app\u2019s folder.</p>
+    </div></div>`;
+}
+
+function PersonFields({ value, onChange, tried }) {
+  return html`
+    <${Field} label="Name" hint=${tried && !value.name.trim() ? 'Enter a name.' : ''}><input value=${value.name} maxlength="24" autocomplete="off" onInput=${(e) => onChange({ ...value, name: e.target.value })} /><//>
+    <${Group} label="Color"><${Swatches} value=${value.color} onChange=${(color) => onChange({ ...value, color })} /><//>
+    <${Group} label="Animal"><${Animals} who=${value} onChange=${(animal) => onChange({ ...value, animal })} /><//>
+    <${Group} label="Age"><${Choice} label="Age" value=${!!value.kid} onChange=${(kid) => onChange({ ...value, kid })} options=${[[false, 'Grown-up'], [true, 'Kid']]} /><//>`;
+}
+
+function PersonForm({ id, open }) {
+
+  const [f, set] = useState(() => (id ? { ...get(id), animal: animalOf(get(id)) } : { name: '', color: freeColor(people()), animal: freeAnimal(people()), kid: false }));
+  const [tried, setTried] = useState(false);
+  const close = () => open(null);
+  const save = (e) => {
+    e.preventDefault();
+    setTried(true);
+    if (!f.name.trim()) return;
+    put('person', id || newId('person'), { ...f, name: f.name.trim(), order: f.order ?? people().length });
+    close();
+  };
+  return html`
+    <${Sheet} title=${id ? 'Edit person' : 'New person'} onClose=${close} actions=${html`
+      ${id && html`<button class="btn soft danger" onClick=${() => { remove('person', id); close(); }}><${Icon} name="bin" />Remove</button>`}
+      <button class="btn soft" onClick=${close}>Cancel</button><button class="btn" type="submit" form="person">Save</button>`}>
+      <form id="person" onSubmit=${save}><div class="preview"><${Animal} who=${f} size=${96} /></div><${PersonFields} value=${f} onChange=${set} tried=${tried} /></form>
+    <//>`;
+}
+
+function CalendarForm({ id, open }) {
+  const old = id && get(id);
+  const [f, set] = useState(() => ({ name: old?.name ?? '', person: old?.person ?? null, url: '' }));
+  const [job, run] = useJob();
+  const close = () => open(null);
+  const save = (e) => {
+    e.preventDefault();
+    run(async () => {
+      await saveCalendar({ id: id || undefined, name: f.name.trim() || 'Calendar', person: f.person, url: f.url.trim() || undefined });
+      close();
+    });
+  };
+  return html`
+    <${Sheet} title=${id ? 'Connected calendar' : 'Connect a calendar'} onClose=${close} actions=${html`
+      ${id && html`<button class="btn soft danger" onClick=${() => { delete store.feeds[id]; put('cal', id, null); close(); }}><${Icon} name="bin" />Remove</button>`}
+      <button class="btn soft" onClick=${close}>Cancel</button><button class="btn" type="submit" form="cal" disabled=${job.busy}>${job.busy ? 'Checking\u2026' : 'Save'}</button>`}>
+      <form id="cal" onSubmit=${save}>
+        <${Field} label=${id ? 'New link (leave empty to keep the current one)' : 'Calendar link'} hint=${job.error}><input type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck=${false} required=${!id} value=${f.url} placeholder="https://\u2026/basic.ics" onInput=${(e) => set({ ...f, url: e.target.value })} /><//>
+        <${Field} label="Name"><input value=${f.name} maxlength="40" placeholder="School" onInput=${(e) => set({ ...f, name: e.target.value })} /><//>
+        <${People} single label="Whose is it? (leave empty for everyone)" value=${f.person ? [f.person] : []} onChange=${([person]) => set({ ...f, person: person ?? null })} />
+        <details><summary>Where do I find the link?</summary>
+          <p><b>Google:</b> on a computer, open Google Calendar settings, pick the calendar, and copy <i>Secret address in iCal format</i>.</p>
+          <p><b>iCloud:</b> in the Calendar app, tap Calendars, then the \u24d8 next to a calendar, turn on <i>Public Calendar</i>, and copy its link.</p>
+          <p><b>Outlook.com:</b> open Settings, Calendar, Shared calendars, publish the calendar, and copy the <i>ICS</i> link.</p>
+        </details>
+      </form>
+    <//>`;
+}
+
+function ShareForm({ open }) {
+  const link = `${location.origin}/family/${store.share}.ics`;
+  return html`
+    <${Sheet} title="See Roost events on your phone" onClose=${() => open(null)}>
+      <p>Events you add in Roost can also appear in your phone\u2019s own calendar app. On your phone, subscribe to this link:</p>
+      <input readonly value=${link} aria-label="Calendar link" onFocus=${(e) => e.target.select()} />
+      <p class="hint">On an iPhone: Settings, Calendar, Accounts, Add Account, Other, Add Subscribed Calendar. Anyone with this link can see those events, so only share it with family.</p>
+    <//>`;
+}
+
+function Code({ text }) {
+  const [path, setPath] = useState(null);
+  useEffect(() => {
+    let live = true;
+    import('./vendor/qrcode.js').then(({ default: qrcode }) => {
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const n = qr.getModuleCount();
+      let d = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+      if (live) setPath({ d, n });
+    });
+    return () => (live = false);
+  }, [text]);
+  return path && html`<svg class="qr" role="img" aria-label="Code to scan with a camera" viewBox=${`-3 -3 ${path.n + 6} ${path.n + 6}`} shape-rendering="crispEdges"><rect x="-3" y="-3" width="100%" height="100%" fill="#fff" /><path d=${path.d} fill="#13262b" /></svg>`;
+}
+
+export function AddDevice({ open, first }) {
+  const code = familyCode();
+  return html`
+    <${Sheet} title=${first ? 'Now set up the iPad' : 'Add a phone or tablet'} onClose=${() => open(null)} actions=${html`<button class="btn" onClick=${() => open(null)}>Done</button>`}>
+      <div class="add-device">
+        <${Code} text=${`${location.origin}/#join=${code}`} />
+        <ol>
+          <li>Open the <b>Camera</b> on the other device and point it at this code.</li>
+          <li>Tap the link that appears, then follow the steps on that screen.</li>
+        </ol>
+      </div>
+      <p>No camera? Open <b class="address">${location.host}</b> and enter this family code:</p>
+      <p class="code">${showCode(code)}</p>
+      <p class="hint">Keep the code private. Anyone who has it can see and change your family\u2019s Roost.</p>
+    <//>`;
+}
+
+export function PlaceForm({ open }) {
+  const [text, setText] = useState('');
+  const [found, setFound] = useState([]);
+  const [message, setMessage] = useState('');
+  const typed = text.trim();
+  useEffect(() => {
+    let live = true;
+    const show = (places, note = '') => {
+      if (!live) return;
+      setFound(places);
+      setMessage(note);
+    };
+    if (typed.length < 2) return show([]);
+    const digits = /^[\d-]+$/.test(typed);
+    const none = digits ? 'No town has that ZIP code. Check the number, or type the town\u2019s name.' : 'No town matches that. Check the spelling, or try a larger town nearby.';
+    const timer = setTimeout(() => findPlaces(typed).then(
+      (places) => show(places, places.length || typed.length < (digits ? 5 : 3) ? '' : none),
+      (e) => show([], e.message),
+    ), 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [typed]);
+  const pick = (place) => {
+    saveSettings({ place });
+    store.weather = null;
+    changed();
+    refreshWeather();
+    open(null);
+  };
+  return html`
+    <${Sheet} high title="Your town" onClose=${() => open(null)}>
+      <form onSubmit=${(e) => { e.preventDefault(); document.activeElement.blur(); }}><${Field} label="Town or ZIP code" hint=${message}><input value=${text} maxlength="80" autocomplete="off" autocorrect="off" spellcheck=${false} enterkeyhint="done" placeholder="Start typing, then pick your town" onInput=${(e) => setText(e.target.value)} /><//></form>
+      <ul class="rows" aria-label="Matching towns">${found.map((p) => html`<li key=${`${p.lat} ${p.lon}`}><button onClick=${() => pick(p)}><${Icon} name="pin" />${p.name}<small>${p.area}</small></button></li>`)}</ul>
+    <//>`;
+}
+
+function NewCode({ open }) {
+  const [job, run] = useJob();
+  return html`
+    <${Sheet} title="Sign out every other device?" onClose=${() => open(null)} actions=${html`<button class="btn soft" onClick=${() => open(null)}>Cancel</button><button class="btn danger" disabled=${job.busy} onClick=${() => run(async () => { await replaceCode(); open(() => html`<${AddDevice} open=${open} />`); })}>Sign them out</button>`}>
+      <p>Use this if a phone was lost or someone else has your family code. Roost makes a new code, and every other device, including the wall iPad, has to join again.</p>
+      ${job.error && html`<p class="oops">${job.error}</p>`}
+    <//>`;
+}
+
+const Leave = ({ open }) => html`
+  <${Sheet} title="Remove Roost from this device?" onClose=${() => open(null)} actions=${html`<button class="btn soft" onClick=${() => open(null)}>Cancel</button><button class="btn danger" onClick=${leave}>Remove</button>`}>
+    <p>Your family\u2019s calendar stays safe on your other devices. To come back, you\u2019ll need the family code: <b>${showCode(familyCode())}</b></p>
+    ${photos().some((p) => p.src.startsWith('/album/')) && html`<p>This also deletes the photos Roost keeps on this device. The originals in your photo library stay.</p>`}
+  <//>`;

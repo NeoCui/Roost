@@ -1,0 +1,73 @@
+const DAY = 86400000;
+const pad = (n) => String(n).padStart(2, '0');
+
+export const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const fromKey = (k) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+export const today = () => keyOf(new Date());
+export const addDays = (k, n) => {
+  const d = fromKey(k);
+  d.setDate(d.getDate() + n);
+  return keyOf(d);
+};
+export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / DAY);
+export const weekStart = (k, first) => addDays(k, -((fromKey(k).getDay() - first + 7) % 7));
+export const monthStart = (k) => `${k.slice(0, 8)}01`;
+
+/** Moves by whole months, staying on the last day when the month is too short. */
+export const addMonths = (k, n) => {
+  const [y, m, d] = k.split('-').map(Number);
+  const last = new Date(y, m + n, 0).getDate();
+  return keyOf(new Date(y, m - 1 + n, Math.min(d, last)));
+};
+
+export const localDate = (s) => {
+  const d = fromKey(s.slice(0, 10));
+  if (s.length > 10) d.setHours(Number(s.slice(11, 13)), Number(s.slice(14, 16)));
+  return d;
+};
+export const localText = (d) => `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+const formats = new Map();
+export function say(date, options) {
+  const id = JSON.stringify(options);
+  if (!formats.has(id)) formats.set(id, new Intl.DateTimeFormat(undefined, options));
+  return formats.get(id).format(typeof date === 'string' ? fromKey(date) : date);
+}
+
+export function clock(date, hour24) {
+  const h = date.getHours();
+  const m = pad(date.getMinutes());
+  return hour24 ? { time: `${pad(h)}:${m}`, half: '' } : { time: `${h % 12 || 12}:${m}`, half: h < 12 ? 'AM' : 'PM' };
+}
+export function timeText(date, hour24) {
+  const { time, half } = clock(date, hour24);
+  return hour24 ? time : `${time.replace(':00', '')} ${half}`;
+}
+
+const step = {
+  day: (k, i) => addDays(k, i),
+  week: (k, i) => addDays(k, 7 * i),
+  '2week': (k, i) => addDays(k, 14 * i),
+  month: (k, i) => addMonths(k, i),
+  year: (k, i) => addMonths(k, 12 * i),
+};
+const length = { day: 1, week: 7, '2week': 14, month: 31, year: 366 };
+
+/** The days in [from, to) on which one of the family's own events starts. */
+export function startDays(event, from, to) {
+  const first = event.start.slice(0, 10);
+  const span = Math.max(0, daysBetween(first, event.end.slice(0, 10)));
+  const next = step[event.repeat];
+  if (!next) return daysBetween(first, to) > 0 && daysBetween(from, first) + span >= 0 ? [first] : [];
+  const found = [];
+  let i = Math.max(0, Math.floor((daysBetween(first, from) - span) / length[event.repeat]) - 1);
+  for (let k = next(first, i); k < to && (!event.until || k <= event.until); k = next(first, ++i)) {
+    if (daysBetween(from, k) + span >= 0 && !(event.skip || []).includes(k)) found.push(k);
+  }
+  return found;
+}
+
+export const choreIsDue = (chore, k) => (chore.date ? chore.date === k : (chore.days || []).includes(fromKey(k).getDay()) && (!chore.since || k >= chore.since));
