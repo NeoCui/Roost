@@ -4,7 +4,6 @@ import { addDays, addMonths, choreIsDue, daysBetween, fromKey, keyOf, localDate,
 import { Animal, Choice, Field, Flags, Icon, People, Sheet, Switch, skyIcon, tint, tintFor } from './ui.js';
 
 const REPEATS = [['none', 'Never'], ['day', 'Every day'], ['week', 'Every week'], ['2week', 'Every 2 weeks'], ['month', 'Every month'], ['year', 'Every year']];
-export const SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
 
 const when = (e, k, hour24) => {
   if (e.allDay) return '';
@@ -45,7 +44,6 @@ const Forecast = ({ day }) => {
   return w ? html`<span class="sky" title="Forecast"><${Icon} name=${skyIcon(w.code)} size=${17} />${w.hi}°</span>` : null;
 };
 
-const dinnerOn = (day) => get(`meal:${day}:dinner`)?.text;
 const dayState = (day) => (day === today() ? 'today' : day < today() ? 'gone' : '');
 const DayTop = ({ day, go }) => html`
   <button class=${`top ${dayState(day)}`} aria-label=${say(day, { weekday: 'long', month: 'long', day: 'numeric' })} onClick=${() => go({ mode: 'day', day })}>
@@ -66,7 +64,6 @@ function WeekList({ days, find, open, go }) {
         <section key=${day} class=${`day ${dayState(day)}`}>
           <${DayTop} day=${day} go=${go} />
           ${find(day).map((e) => html`<${Card} key=${e.key} e=${e} day=${day} open=${open} />`)}
-          ${dinnerOn(day) && html`<p class="dinner"><${Icon} name="meals" size=${17} />${dinnerOn(day)}</p>`}
         </section>`)}
     </div>`;
 }
@@ -122,7 +119,6 @@ function WeekHours({ days, find, open, go }) {
   const first = Math.floor(Math.min(8, ...timed.flat().map((b) => b.from)));
   const last = Math.ceil(Math.max(20, ...timed.flat().map((b) => b.to)));
   const count = last - first;
-  const dinners = days.map(dinnerOn);
 
   useLayoutEffect(() => {
     const height = grid.current.clientHeight / count;
@@ -175,7 +171,6 @@ function WeekHours({ days, find, open, go }) {
           </section>`)}
         ${Array.from({ length: count }, (_, i) => html`<div key=${i} class="hour" style=${`grid-row:${i + 1}`}><small>${timeText(new Date(2000, 0, 1, first + i), hour24)}</small></div>`)}
       </div>
-      ${dinners.some(Boolean) && html`<div class="cols dinners"><${Icon} name="meals" size=${20} />${dinners.map((text, i) => html`<p key=${days[i]}><span>${text}</span></p>`)}</div>`}
     </div>`;
 }
 
@@ -183,7 +178,6 @@ const Week = ({ first, ...rest }) => html`<${innerWidth < 700 || innerHeight < 4
 
 function Day({ day, find, open, show }) {
   const events = find(day);
-  const meals = SLOTS.map(([slot, name]) => [name, get(`meal:${day}:${slot}`)?.text]).filter(([, text]) => text);
   const shared = events.filter((e) => !e.people.length);
   return html`
     <div class="lanes">
@@ -200,7 +194,6 @@ function Day({ day, find, open, show }) {
             ${due.length > 0 && html`<button class="btn soft small" onClick=${() => show('chores')}>${left ? `${left} ${left === 1 ? 'chore' : 'chores'} left` : 'All chores done'}</button>`}
           </section>`;
       })}
-      ${meals.length > 0 && html`<section class="lane menu"><h3><${Icon} name="meals" />Meals</h3>${meals.map(([name, text]) => html`<p><small>${name}</small>${text}</p>`)}</section>`}
     </div>`;
 }
 

@@ -18,7 +18,7 @@ const code = fs.readFileSync(__dirname + '/code.txt', 'utf8').replace(/-/g, '');
       await page.waitForTimeout(150);
       await shot(page, `41-${kind}-${mode.toLowerCase()}`);
     }
-    for (const view of ['Chores', 'Meals', 'Lists', 'Stars', 'Photos', 'Settings']) {
+    for (const view of ['Chores', 'To-Dos', 'Groceries', 'Stars', 'Photos', 'Settings']) {
       if (kind === 'phone' && ['Stars', 'Photos', 'Settings'].includes(view)) {
         await page.click('nav .more');
         if (view === 'Stars') await shot(page, '42-phone-more');

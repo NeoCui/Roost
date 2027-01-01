@@ -44,12 +44,12 @@ const code = fs.readFileSync('code.txt', 'utf8').replace(/-/g, '');
   let lost = 0;
   for (let i = 0; i < 6; i++) {
     const text = `Quick ${Date.now()}`;
-    await wall.click('nav >> text=Lists');
+    await wall.click('nav >> text=Groceries');
     await wall.fill('.quick input', text);
     await wall.press('.quick input', 'Enter');
     await wall.reload();
     await wall.waitForSelector('.week');
-    await wall.click('nav >> text=Lists');
+    await wall.click('nav >> text=Groceries');
     const local = await wall.isVisible(`.item >> text=${text}`);
     let saved = [];
     for (let n = 0; n < 50 && !saved.length; n++) {

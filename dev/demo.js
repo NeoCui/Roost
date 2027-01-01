@@ -49,7 +49,6 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
   const id = Object.fromEntries(all.filter((r) => r.kind === 'person').map((r) => [r.data.name, r.id]));
   let n = 0;
   const ev = (title, day, from, to, who, more = {}) => ({ id: `event-d${n++}`, kind: 'event', data: { title, allDay: !from, start: from ? `${day}T${from}` : day, end: from ? `${day}T${to}` : to, people: who.map((w) => id[w]), repeat: 'none', place: '', note: '', ...more } });
-  const meal = (day, slot, text) => ({ id: `meal:${day}:${slot}`, kind: 'meal', data: { text, date: day, recipe: null } });
   const chore = (key, icon, title, who, part, stars, days = [0, 1, 2, 3, 4, 5, 6]) => ({ id: `chore-${key}`, kind: 'chore', data: { title, icon, people: who.map((w) => id[w]), days, date: '', since: '2026-12-01', part, stars, order: n++ } });
   const done = (key, day, who, stars) => ({ id: `done:chore-${key}:${day}:${id[who]}`, kind: 'done', data: { person: id[who], chore: `chore-${key}`, date: day, stars } });
   const item = (list, text, ticked) => ({ id: `item-d${n++}`, kind: 'item', data: { list, text, done: !!ticked, at: n } });
@@ -65,15 +64,13 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
     ev('Soccer', '2027-01-02', '09:30', '11:00', ['Max', 'Dad'], { repeat: 'week' }), ev('Sleepover at Ava\u2019s', '2027-01-02', '17:00', '20:00', ['Lily']),
     ev('Beach trip', '2027-01-15', '', '2027-01-19', [], { count: true }), ev('Dad\u2019s birthday', '2027-01-06', '', '2027-01-07', ['Dad'], { repeat: 'year', count: true }),
     ev('Ice skating', '2027-01-04', '14:00', '15:30', ['Lily', 'Max']), ev('Parent evening', '2027-01-07', '18:00', '19:00', ['Mom', 'Dad']),
-    meal(D(27), 'dinner', 'Roast veggies'), meal(D(28), 'dinner', 'Pasta night'), meal(D(29), 'dinner', 'Veggie tacos'), meal(D(30), 'dinner', 'Chicken curry'), meal(D(31), 'dinner', 'Fondue'), meal('2027-01-01', 'dinner', 'Leftovers'), meal('2027-01-02', 'dinner', 'Pizza'),
-    meal(D(29), 'breakfast', 'Pancakes'), meal(D(29), 'lunch', 'Soup and rolls'), meal(D(30), 'breakfast', 'Oatmeal'), meal(D(31), 'lunch', 'Grilled cheese'), meal('2027-01-01', 'breakfast', 'Waffles'), meal('2027-01-02', 'lunch', 'Sandwiches'), meal(D(28), 'snack', 'Apple slices'), meal(D(30), 'snack', 'Popcorn'),
     chore('bed', '🛏️', 'Make the bed', ['Lily', 'Max'], 'morning', 1), chore('teeth', '🪥', 'Brush teeth', ['Max'], 'morning', 1), chore('piano', '🎹', 'Practice piano', ['Lily'], 'afternoon', 2), chore('table', '🍽️', 'Set the table', ['Lily'], 'evening', 1),
     chore('dog', '🐶', 'Feed the dog', ['Max'], 'evening', 2), chore('toys', '🧸', 'Tidy up toys', ['Max'], 'evening', 1), chore('trash', '🗑️', 'Take out the trash', ['Dad'], 'evening', 1, [2, 5]), chore('laundry', '🧺', 'Fold the laundry', ['Dad'], 'any', 1), chore('plants', '🪴', 'Water the plants', ['Mom'], 'any', 1, [2, 5]), chore('lunch', '🥪', 'Pack snacks', ['Mom'], 'morning', 1),
     ...[21, 22, 23, 24, 26, 27, 28].flatMap((d) => [done('bed', D(d), 'Lily', 1), done('piano', D(d), 'Lily', 2), done('bed', D(d), 'Max', 1), done('dog', D(d), 'Max', 2)]),
     done('bed', D(29), 'Lily', 1), done('piano', D(29), 'Lily', 2), done('table', D(29), 'Lily', 1), done('bed', D(29), 'Max', 1), done('teeth', D(29), 'Max', 1), done('lunch', D(29), 'Mom', 1),
     { id: 'reward-1', kind: 'reward', data: { title: 'Pick the movie', icon: '🍿', cost: 10, people: [id.Lily, id.Max] } }, { id: 'reward-2', kind: 'reward', data: { title: 'Ice cream trip', icon: '🍦', cost: 25, people: [id.Lily, id.Max] } }, { id: 'reward-3', kind: 'reward', data: { title: 'Sleep in on Sunday', icon: '😴', cost: 5, people: [id.Dad, id.Mom] } },
     item('list-groceries', 'Tortillas'), item('list-groceries', 'Black beans'), item('list-groceries', 'Avocados'), item('list-groceries', 'Oat milk'), item('list-groceries', 'Bananas'), item('list-groceries', 'Dog food'), item('list-groceries', 'Eggs', true), item('list-groceries', 'Coffee', true),
-    item('list-todo', 'Return library books'), item('list-todo', 'Book the ferry'), { id: 'list-pack', kind: 'list', data: { name: 'Beach packing', color: 1, order: 2 } }, item('list-pack', 'Sunscreen'), item('list-pack', 'Towels'), item('list-pack', 'Snorkels'),
+    item('list-todo', 'Return library books'), item('list-todo', 'Book the ferry'),
   ]);
 
   const files = [];
@@ -95,7 +92,7 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
     const snap = (name) => page.screenshot({ path: `${OUT}/${kind}-${name}.png` });
     await snap('week');
     if (kind === 'wall') {
-      for (const view of ['Chores', 'Meals', 'Stars']) { await page.click(`nav >> text=${view}`); await page.waitForTimeout(350); await snap(view.toLowerCase()); }
+      for (const view of ['Chores', 'Groceries', 'Stars']) { await page.click(`nav >> text=${view}`); await page.waitForTimeout(350); await snap(view.toLowerCase()); }
       await page.click('nav >> text=Calendar'); await page.click('.tools .choice >> text=Month'); await page.waitForTimeout(200); await snap('month');
       await page.click('nav >> text=Photos');
       await page.click('.tools >> text=Play');
@@ -105,8 +102,8 @@ async function photo(browser, file, w, h, sky1, sky2, hill, front) {
       await page.evaluate(() => (window.__skip += 6 * 3600000));
       await page.waitForSelector('.rest.night', { timeout: 15000 });
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await page.waitForTimeout(300);
-      await snap('night');
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${OUT}/wall-night.jpg`, quality: 88 });
     }
     await page.context().close();
   };

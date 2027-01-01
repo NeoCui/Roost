@@ -83,7 +83,7 @@ async function check(browser) {
     assert.equal(recs.find((r) => r.id === 'bank:person-3').data.stars, 5); ok('only days older than 62 are folded, with rewards subtracted per person');
     const wall = await device(browser, 'wall', { storageState: { ...saved, cookies: [] } });
     await wall.goto(URL_);
-    await wall.click('nav >> text=Lists');
+    await wall.click('nav >> text=Groceries');
     await wall.waitForSelector('.item >> text=Rice', { timeout: 5000 });
     assert.deepEqual(await wall.locator('.item').allInnerTexts(), ['Rice']);
     assert.deepEqual(await stars(wall), [6, 5]); ok('a device with just its cookie gone rejoins, replaces stale records and keeps its stars');

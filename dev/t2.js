@@ -136,54 +136,25 @@ async function main() {
   await wall.click('.sheet .btn.danger');
   await wall.waitForSelector('.reward', { state: 'detached' }); ok('rewards can be changed and deleted');
 
-  console.log('meals');
-  await wall.click('nav >> text=Meals');
-  await wall.click('.tools .btn >> text=Recipes');
-  await wall.click('.sheet footer >> text=Recipe');
-  await wall.fill('#recipe input', 'Veggie tacos');
-  await wall.fill('#recipe textarea >> nth=0', 'Tortillas\nBlack beans\nAvocado\nLime');
-  await wall.fill('#recipe textarea >> nth=1', 'Warm the beans.\nFill the tortillas.');
-  await wall.click('text=Save recipe');
-  await wall.waitForSelector('.rows >> text=4 ingredients');
-  await wall.click('[aria-label=Close]');
-  await wall.click('[aria-label="Dinner, Tuesday: add"]');
-  await wall.click('.sheet .chip >> text=Veggie tacos');
-  await wall.click('text=Add ingredients to Groceries');
-  await shot(wall, '16-meal-form');
-  await wall.click('text=Save meal');
-  await wall.waitForSelector('.meal >> text=Veggie tacos'); ok('meal planned');
-
-  await wall.click('.tools .btn >> text=Recipes');
-  await wall.click('.rows >> text=Veggie tacos');
-  await wall.fill('#recipe input', 'Bean tacos');
-  await wall.click('text=Save recipe');
-  await wall.click('.rows >> text=Bean tacos');
-  assert.match(await wall.inputValue('#recipe textarea >> nth=0'), /Avocado/);
-  await wall.click('.sheet >> text=Delete');
-  await wall.click('.sheet .btn.danger');
-  await wall.waitForSelector('.sheet .empty', { timeout: 3000 });
-  await wall.click('[aria-label=Close]');
-  assert(await wall.isVisible('.meal >> text=Veggie tacos')); ok('change and delete a recipe without losing the planned meal');
-  await wall.click('[aria-label="Lunch, Tuesday: add"]');
-  await wall.fill('#meal input', 'Leftovers');
-  await wall.click('text=Save meal');
-  await wall.click('.meal >> text=Leftovers');
-  await wall.click('.sheet >> text=Clear');
-  await wall.waitForSelector('[aria-label="Lunch, Tuesday: add"]'); ok('a meal can be typed and cleared');
-
-  console.log('lists');
-  await wall.click('nav >> text=Lists');
-  await wall.waitForSelector('.item >> text=Avocado'); ok('ingredients arrived');
-  await wall.fill('.quick input', 'Oat milk');
-  await wall.press('.quick input', 'Enter');
-  await wall.waitForSelector('.item >> text=Oat milk');
+  console.log('to-dos and groceries');
+  assert.deepEqual((await wall.locator('nav button:visible').allInnerTexts()).map((t) => t.trim()), ['Calendar', 'Chores', 'To-Dos', 'Groceries', 'Stars', 'Photos', 'Settings']);
+  await wall.click('nav >> text=Groceries');
+  for (const text of ['Avocado', 'Lime', 'Oat milk']) {
+    await wall.fill('[aria-label="Add to Groceries"]', text);
+    await wall.press('.quick input', 'Enter');
+    await wall.waitForSelector(`.item >> text=${text}`);
+  }
   await wall.click('.item >> text=Lime');
   await wall.waitForSelector('text=Clear 1 ticked');
-  await shot(wall, '17-lists');
+  await shot(wall, '17-groceries'); ok('groceries can be added and ticked off');
 
-  await wall.click('.tools .btn >> text="List"');
-  await wall.fill('#list input', 'Packing');
-  await wall.click('text=Save list');
+  await wall.click('nav >> text=To-Dos');
+  assert.equal(await wall.locator('.item').count(), 0);
+  await wall.fill('[aria-label="Add a to-do"]', 'Book the ferry');
+  await wall.press('.quick input', 'Enter');
+  await wall.waitForSelector('.item >> text=Book the ferry');
+  assert.equal(await wall.locator('.tools button').count(), 0); ok('to-dos have their own screen, with just a box to add one');
+  await wall.evaluate(async () => (await import('/store.js')).put('list', 'list-packing', { name: 'Packing', color: 1, order: 2 }));
   await wall.click('.tabs >> text=Packing');
   await wall.click('text=Edit list');
   await wall.fill('#list input', 'Travel');
@@ -197,18 +168,19 @@ async function main() {
   await wall.click('text=Delete list');
   await wall.waitForSelector('text=Everything on it goes too: 2 items.');
   await wall.click('.sheet .btn.danger');
-  await wall.waitForSelector('.item >> text=Avocado');
-  assert.equal(await wall.locator('.tabs button').count(), 2);
+  await wall.waitForSelector('.item >> text=Book the ferry');
+  assert.equal((await wall.innerText('.tools h1')).trim(), 'To-Dos');
   assert(await wall.evaluate(async () => { const s = await import('/store.js'); return s.all('item').every((i) => s.get(i.list)); }));
-  ok('a renamed list and both kinds of item are deleted, but Groceries stays');
+  ok('a list from an older version still shows, and can be renamed or deleted');
+  await wall.click('nav >> text=Groceries');
 
   console.log('sync to the other screen');
   const desk = await device(browser, 'desk', { storageState: __dirname + '/desk.json' });
   await clockAt(desk, AT);
   await desk.goto(URL_);
   await desk.waitForSelector('.day.today >> text=Swim practice');
-  await desk.waitForSelector('.dinners p:nth-of-type(3) >> text=Veggie tacos'); ok('desk has the event and dinner');
-  await desk.click('nav >> text=Lists');
+  ok('desk has the event');
+  await desk.click('nav >> text=Groceries');
   // Tick the item just before the reply to adding it reaches the store.
   await desk.evaluate(() => {
     const send = window.fetch;

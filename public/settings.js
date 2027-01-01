@@ -41,7 +41,7 @@ export function Settings({ open }) {
         <${Switch} on=${d.wall} onChange=${(wall) => saveDevice({ wall })}>This is the family\u2019s wall screen<//>
         ${d.wall && html`
           <${Field} label="Play photos when nobody touches it for"><select onChange=${(e) => saveDevice({ slides: Number(e.target.value) })}>${[[0, 'Never play photos'], [2, '2 minutes'], [5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes']].map(([v, t]) => html`<option value=${v} selected=${v === d.slides}>${t}</option>`)}</select><//>
-          <${Switch} on=${d.night} onChange=${(night) => saveDevice({ night })}>Go dark at night<//>
+          <${Switch} on=${d.night} onChange=${(night) => saveDevice({ night })}>Show a dim galaxy at night<//>
           ${d.night && html`<div class="row"><${Field} label="From"><input type="time" value=${s.nightFrom} onInput=${(e) => e.target.value && saveSettings({ nightFrom: e.target.value })} /><//><${Field} label="Until"><input type="time" value=${s.nightTo} onInput=${(e) => e.target.value && saveSettings({ nightTo: e.target.value })} /><//></div>`}`}
         <${Switch} on=${d.big} onChange=${(big) => saveDevice({ big })}>Larger text<//>
         <${Group} label="Colors"><${Choice} label="Colors" value=${d.theme} onChange=${(theme) => saveDevice({ theme })} options=${[['auto', 'Follow the sun'], ['light', 'Light'], ['dark', 'Dark']]} /><//>

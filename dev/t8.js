@@ -99,7 +99,7 @@ let wall;
   await wall.waitForTimeout(300);
   assert(/Mon/.test(await wall.innerText('.heads .top >> nth=0'))); ok('24-hour clock and Monday weeks');
   await shot(wall, '61-large-text');
-  await wall.click('nav >> text=Meals'); await wall.waitForTimeout(150); await shot(wall, '62-large-meals');
+  await wall.click('nav >> text=To-Dos'); await wall.waitForTimeout(150); await shot(wall, '62-large-todos');
   await wall.click('nav >> text=Settings');
   await wall.waitForSelector('.settings');
   await wall.click('.switch >> text=Larger text');

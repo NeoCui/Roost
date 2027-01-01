@@ -1,6 +1,6 @@
 # Roost
 
-A family wall calendar for an old iPad: calendar, chores, stars, meals, lists and photos. It's a web app that runs on your own free Cloudflare account, so there's no subscription.
+A family wall calendar for an old iPad: calendar, chores, stars, to-dos, groceries and photos. It's a web app that runs on your own free Cloudflare account, so there's no subscription.
 
 ![Roost showing a family's week](dev/guide/wall-week.png)
 
@@ -8,10 +8,10 @@ A family wall calendar for an old iPad: calendar, chores, stars, meals, lists an
 
 - **Calendar:** day, week, month and schedule views, with each person's events in their own color. It can also show Google, iCloud and Outlook calendars.
 - **Chores and stars:** kids tick off chores and save up stars for rewards.
-- **Meals and lists:** plan the week, keep recipes and share the shopping list.
+- **To-Dos and groceries:** shared lists that everyone can add to and tick off.
 - **US and China:** the holidays of both countries, and what time it is in China. You can turn each of them off.
 - **Photos:** they play when nobody is using the screen. They stay on the iPad and are never uploaded.
-- **And more:** weather, a parent lock, a dark screen at night, and it keeps working without Wi-Fi.
+- **And more:** weather, a parent lock, a dim galaxy and clock at night, and it keeps working without Wi-Fi.
 
 Everyone in the family is one of 18 animals. Phones and PCs can open the same Roost.
 

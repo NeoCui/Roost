@@ -157,8 +157,7 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .today .sky { color: inherit; }
 .big .hours .sky .icon { display: none; }
 
-/* Reaches into the space below it, so the sticky dinners do too. */
-.hours { display: flex; flex-direction: column; min-height: calc(100% + .75rem); margin-bottom: -.75rem; }
+.hours { display: flex; flex-direction: column; min-height: 100%; }
 .cols { display: grid; grid-template-columns: 2.6rem repeat(7, minmax(0, 1fr)); column-gap: .35rem; }
 .hours small { padding-right: .35rem; color: var(--soft); font-size: .75rem; font-weight: 600; text-align: right; white-space: nowrap; }
 .heads { position: sticky; top: 0; z-index: 3; background: var(--sky); }
@@ -173,11 +172,9 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .body { flex: 1; grid-template-rows: repeat(var(--count), minmax(2.1rem, 1fr)); }
 .hour { z-index: 1; grid-column: 1 / -1; border-top: 1px solid var(--line); pointer-events: none; }
 .hour small { display: block; width: 2.6rem; padding-top: .2rem; line-height: 1; }
-.hours .day { position: relative; grid-row: 1 / -1; background: var(--card); }
+.hours .day { position: relative; grid-row: 1 / -1; border-radius: 0 0 .95rem .95rem; background: var(--card); }
 :is(.hours .day, .bars i).today { background: linear-gradient(rgb(255 200 61 / .13), rgb(255 200 61 / .13)), var(--card); }
 .dark :is(.hours .day, .bars i).today { background: linear-gradient(rgb(255 200 61 / .07), rgb(255 200 61 / .07)), var(--card); }
-.body:last-child { margin-bottom: .75rem; }
-.body:last-child .day { border-radius: 0 0 .95rem .95rem; }
 .blank { position: absolute; inset: 0; width: 100%; }
 .nowline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--berry); }
 .nowline::before { content: ""; position: absolute; z-index: 3; left: -.35rem; top: -.24rem; width: .6rem; height: .6rem; border-radius: 50%; background: inherit; }
@@ -199,16 +196,11 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .timed .flock .pet { width: calc(var(--leading) * .74); height: calc(var(--leading) * .74); box-shadow: none; }
 .timed.live { box-shadow: 0 0 0 2px var(--yolk); }
 :is(.timed, .bar).past { opacity: .7; }
-.dinners { position: sticky; bottom: -.75rem; z-index: 3; padding-bottom: .75rem; background: var(--sky); color: var(--soft); }
-.dinners > .icon { place-self: center; }
-.dinners p { padding: .35rem .5rem .45rem; border-top: 1.5px dashed var(--line); border-radius: 0 0 .95rem .95rem; background: var(--card); font-size: .875rem; font-weight: 600; line-height: 1.15; }
-.dinners span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 .daily { display: grid; gap: .5rem; }
 .daily .day { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; padding: .1rem .5rem .5rem; border-radius: .95rem; background: var(--card); }
 .daily .top { padding: .4rem .2rem 0; }
 .daily .top.today { margin: 0 -.5rem; padding: .4rem .7rem; border-radius: .95rem .95rem 0 0; }
-.dinner { display: flex; gap: .3rem; padding: .4rem 0 0; border-top: 1.5px dashed var(--line); color: var(--soft); font-size: .875rem; font-weight: 600; line-height: 1.2; }
 
 .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: .6rem; align-items: start; }
 .lane { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; padding: .7rem; border-radius: 1.1rem; background: var(--card); }
@@ -218,8 +210,6 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .lane h4 { margin-top: .35rem; color: var(--soft); font-size: .875rem; }
 .lane .ev { padding: .55rem .7rem .6rem; font-size: 1.0625rem; }
 .lane .ev time { font-size: .9375rem; }
-.menu p { display: grid; font-size: 1.0625rem; font-weight: 600; }
-.menu small { color: var(--soft); font-weight: 400; }
 
 .month { display: grid; grid-template: auto repeat(var(--weeks), minmax(5.2rem, 1fr)) / repeat(7, minmax(0, 1fr)); gap: .3rem; height: 100%; }
 .month .name { padding: 0 .4rem; color: var(--soft); font-size: .875rem; font-weight: 600; }
@@ -265,19 +255,6 @@ main { grid-area: main; display: flex; flex-direction: column; min-height: 0; pa
 .reward small, .used small { color: var(--soft); font-size: .875rem; }
 .used { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .used small { display: block; }
-
-/* ---- meals ---- */
-.meals { display: grid; grid-auto-flow: column; grid-template-rows: auto repeat(4, minmax(5rem, 1fr)); grid-template-columns: 5rem; grid-auto-columns: minmax(0, 1fr); gap: .4rem; height: 100%; }
-.meals section { display: contents; }
-.meals .slot { align-self: center; color: var(--soft); font-weight: 600; }
-.meals h3 { padding: .35rem 0; border-radius: .7rem; font-size: 1rem; text-align: center; }
-.meals .today h3 { background: var(--yolk); color: #13262b; }
-.meal { padding: .55rem; overflow: hidden; border-radius: .8rem; background: var(--card); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.meal small { display: none; color: var(--soft); }
-.meal.none { display: grid; place-items: center; background: none; color: var(--soft); box-shadow: inset 0 0 0 1.5px var(--line); }
-.recipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; padding: .8rem 1rem; border-radius: .9rem; background: var(--sky); }
-.recipe h4 { margin-bottom: .3rem; }
-.recipe li { padding: .12rem 0; }
 
 /* ---- lists and photos ---- */
 .tabs { flex: 1; display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -404,7 +381,7 @@ summary { font-weight: 600; cursor: pointer; }
 /* ---- resting ---- */
 .rest { position: fixed; inset: 0; z-index: 9; width: 100%; height: 100%; background: #000; color: #fff; }
 .rest:active { opacity: 1 !important; }
-.slides { animation: fade .8s ease-in-out; }
+.slides, .night { overflow: hidden; animation: fade .8s ease-in-out; }
 /* The black edges belong to each photo, so they cover the one underneath too. */
 .slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; animation: fade 2s ease-in-out; will-change: opacity; }
 .slides img.fill-screen { object-fit: cover; }
@@ -417,9 +394,28 @@ summary { font-weight: 600; cursor: pointer; }
 .big-clock .second b { color: inherit; }
 /* Keeps the small lines readable on a bright photo. */
 .slides .big-clock > span { text-shadow: 0 0 2px #000, 0 0 5px rgb(0 0 0 / .7), 0 1px 10px rgb(0 0 0 / .65); }
-.night { display: grid; place-items: center; }
-.night .big-clock { position: static; color: #48585a; text-align: center; text-shadow: none; }
-.night .big-clock > b { font-size: 8rem; font-weight: 300; }
+.night > :is(img, i, .galaxy) { position: absolute; }
+.sky-full { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.galaxy, .core { left: 50%; top: 39%; }
+/* Seen from above, then tilted away. The picture turns inside, so it turns in its own plane. */
+.galaxy { width: 118vmin; height: 118vmin; margin: -59vmin; transform: rotate(23deg) scaleY(.42); }
+.galaxy img { display: block; width: 100%; height: 100%; animation: turn 240s linear infinite; }
+/* Safari 15 only turns it when the start is written out too. */
+@keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+/* The middle of a galaxy is a ball, so it isn't flattened with the rest. */
+.core { width: 30vmin; height: 24vmin; margin: -12vmin -15vmin; background: radial-gradient(closest-side, rgb(255 226 176 / .5), rgb(255 190 130 / .16) 45%, transparent); }
+.twinkle { width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(176 205 255 / .45) 35%, transparent); animation: twinkle 4s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .08; } }
+.meteor { left: 6%; top: 9%; width: 7rem; height: 2px; border-radius: 99px; background: linear-gradient(90deg, transparent, #dce9ff); opacity: 0; animation: meteor 31s linear 4s infinite; }
+.meteor.later { left: 58%; top: 5%; animation-duration: 47s; animation-delay: 19s; }
+@keyframes meteor {
+  0% { opacity: 0; transform: rotate(24deg); }
+  1% { opacity: .9; }
+  3%, 100% { opacity: 0; transform: rotate(24deg) translateX(46vmin); }
+}
+@media (prefers-reduced-motion: reduce) { .night :is(img, i) { animation: none; } }
+.night .big-clock { left: 0; right: 0; color: #a3b4c6; text-align: center; }
+.night .big-clock > b { font-size: 6rem; font-weight: 300; }
 
 /* ---- upright iPad: tabs along the bottom ---- */
 @media (max-aspect-ratio: 1/1), (max-width: 699px) {
@@ -428,9 +424,6 @@ summary { font-weight: 600; cursor: pointer; }
   nav button { flex: 1; min-width: 0; min-height: 4rem; border-radius: 0 0 1.1rem 1.1rem; }
   nav button:nth-of-type(7) { margin: 0; }
   .heads .sky .icon { display: none; }
-  .meals { grid-auto-flow: row; grid-template: auto / 5.5rem repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(5rem, 1fr); }
-  .meals .slot { text-align: center; }
-  .meals h3 { display: grid; align-content: center; }
 }
 
 @media (max-aspect-ratio: 1/1) and (min-width: 700px) {
@@ -478,13 +471,6 @@ summary { font-weight: 600; cursor: pointer; }
   .agenda section { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .agenda h3 b { min-width: 0; }
   .lanes { grid-template-columns: minmax(0, 1fr); }
-  .meals { display: grid; grid-template: none; grid-auto-rows: auto; gap: .5rem; height: auto; }
-  .meals .slot { display: none; }
-  .meals section { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; padding: .6rem; border-radius: 1.1rem; background: var(--card); }
-  .meals h3 { grid-column: 1 / -1; display: block; padding: .2rem .4rem; text-align: left; }
-  .meal { min-height: 3.4rem; background: var(--sky); }
-  .meal small { display: block; font-size: .75rem; }
-  .meal.none { display: flex; align-items: center; justify-content: space-between; background: none; }
   .items { grid-template-columns: minmax(0, 1fr); }
   .shade { align-items: flex-end; padding: calc(var(--bar) + .75rem) 0 0; }
   .sheet { border-radius: 1.4rem 1.4rem 0 0; }

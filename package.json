@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A family wall calendar for an old iPad: calendar, chores, meals, lists and photos.",
+  "description": "A family wall calendar for an old iPad: calendar, chores, to-dos, groceries and photos.",
   "scripts": {
     "build": "node build.mjs",
     "dev": "wrangler dev",

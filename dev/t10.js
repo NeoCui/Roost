@@ -25,11 +25,11 @@ const ok = (name) => console.log('  ok', name);
     const names = () => wall.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith('roost-app')).join());
     const before = await names();
     await wall.click('nav >> text=Photos'); await wall.setInputFiles('input[type=file]', `${__dirname}/shots/photo-0.jpg`); await wall.waitForSelector('.album img');
-    await wall.click('nav >> text=Meals');
-    assert.equal((await wall.textContent('.tools h1')).trim(), 'Meals');
+    await wall.click('nav >> text=Groceries');
+    assert.equal((await wall.textContent('.tools h1')).trim(), 'Groceries');
     await wall.evaluate(() => (window.__old = true));
 
-    fs.writeFileSync(page, original.replace('<h1>Meals</h1>', '<h1>Meals v2</h1>'));
+    fs.writeFileSync(page, original.replace('<h1>Groceries</h1>', '<h1>Groceries v2</h1>'));
     execFileSync(process.execPath, ['build.mjs'], { cwd: root });
     await wall.waitForTimeout(1500);
     await wall.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 0));
@@ -44,8 +44,8 @@ const ok = (name) => console.log('  ok', name);
     await wall.waitForSelector('.week, .rest');
     assert.equal(await wall.evaluate(() => window.__old), undefined); ok('once nobody is using it, it restarts by itself');
     if (await wall.locator('.rest').count()) await wall.click('.rest');
-    await wall.click('nav >> text=Meals');
-    assert.equal((await wall.textContent('.tools h1')).trim(), 'Meals v2'); ok('and shows the new version, still signed in');
+    await wall.click('nav >> text=Groceries');
+    assert.equal((await wall.textContent('.tools h1')).trim(), 'Groceries v2'); ok('and shows the new version, still signed in');
     await wall.click('nav >> text=Photos'); await wall.waitForSelector('.album img'); await wall.waitForTimeout(600); assert(await wall.evaluate(() => document.querySelector('.album img').naturalWidth > 0)); ok('photos kept on the device survive the update');
   } finally {
     fs.writeFileSync(page, original);

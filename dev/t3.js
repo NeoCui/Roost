@@ -165,7 +165,7 @@ async function picture(browser, file, w, h, a, b, c) {
   await wall.waitForSelector('.settings'); ok('wrong PIN refused, right PIN opens');
 
   console.log('left alone');
-  await wall.click('nav >> text=Lists');
+  await wall.click('nav >> text=Groceries');
   const advance = (minutes) => wall.evaluate(async (minutes) => {
     window.__skip += minutes * 60000;
     (await import('/store.js')).saveDevice({}); // looks at the clock again
@@ -186,7 +186,15 @@ async function picture(browser, file, w, h, a, b, c) {
   await wall.click('[aria-label=Close]');
   await wall.evaluate(() => (window.__skip += 6.5 * 3600000));
   await wall.waitForSelector('.rest.night', { timeout: 15000 });
-  await shot(wall, '31-night'); ok('dark at night');
+  const galaxyAngle = () => wall.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.galaxy img')).transform); return Math.atan2(m.b, m.a); });
+  const firstAngle = await galaxyAngle();
+  await wall.waitForTimeout(1500);
+  assert.notEqual(await galaxyAngle(), firstAngle);
+  assert(await wall.evaluate(() => [...document.querySelectorAll('.night img')].every((i) => i.naturalWidth > 0)));
+  await shot(wall, '31-night'); ok('at night a galaxy turns behind the clock');
+  await wall.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await galaxyAngle(), 0); ok('with Reduce Motion on, it stands still');
+  await wall.emulateMedia({ reducedMotion: null });
   await wall.click('.rest');
   await wall.waitForSelector('.rest', { state: 'detached' });
   await shot(wall, '32-evening-dark'); ok('tap wakes it');

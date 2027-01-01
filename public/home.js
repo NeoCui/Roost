@@ -1,7 +1,6 @@
 import { html, useRef, useState } from './vendor/preact-htm.js';
-import { addPhotos, all, deletePhoto, get, movePhotos, newId, people, photos, put, remove, settings, starsOf, store, uploaded } from './store.js';
-import { addDays, choreIsDue, fromKey, say, today, weekStart } from './time.js';
-import { SLOTS } from './calendar.js';
+import { addPhotos, all, deletePhoto, get, movePhotos, newId, people, photos, put, remove, starsOf, store, uploaded } from './store.js';
+import { addDays, choreIsDue, say, today } from './time.js';
 import { Animal, Choice, Confirm, Field, Group, Icon, Oops, People, Sheet, Swatches, isHomeScreen, isIos, tint, useJob } from './ui.js';
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -162,137 +161,51 @@ function RewardForm({ id, open }) {
     <//>`;
 }
 
-export function Meals({ open }) {
-  const [chosen, setDay] = useState(null);
-  const day = chosen ?? today();
-  const first = weekStart(day, settings().firstDay);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(first, i));
-  return html`
-    <div class="tools">
-      <h1>Meals</h1>
-      <div class="move">
-        <button class="round" aria-label="Week before" onClick=${() => setDay(addDays(day, -7))}><${Icon} name="left" /></button>
-        <button class="btn soft" onClick=${() => setDay(null)}>This week</button>
-        <button class="round" aria-label="Week after" onClick=${() => setDay(addDays(day, 7))}><${Icon} name="right" /></button>
-      </div>
-      <button class="btn" onClick=${() => open(() => html`<${Recipes} open=${open} />`)}>Recipes</button>
-    </div>
-    <div class="scroll"><div class="meals">
-      <span class="slot"></span>${SLOTS.map(([slot, name]) => html`<span class="slot" key=${slot}>${name}</span>`)}
-      ${days.map((k) => html`
-        <section key=${k} class=${k === today() ? 'today' : ''}>
-          <h3>${say(k, { weekday: 'short' })} <b>${fromKey(k).getDate()}</b></h3>
-          ${SLOTS.map(([slot, name]) => {
-            const meal = get(`meal:${k}:${slot}`);
-            return html`<button key=${slot} class=${`meal ${meal ? '' : 'none'}`} aria-label=${`${name}, ${say(k, { weekday: 'long' })}: ${meal?.text || 'add'}`} onClick=${() => open(() => html`<${MealForm} day=${k} slot=${slot} name=${name} open=${open} />`)}><small>${name}</small>${meal ? meal.text : html`<${Icon} name="plus" size=${20} />`}</button>`;
-          })}
-        </section>`)}
-    </div></div>`;
-}
+const GROCERIES = 'list-groceries';
+const TODO = 'list-todo';
 
-function MealForm({ day, slot, name, open }) {
-  const id = `meal:${day}:${slot}`;
-  const old = get(id);
-  const [text, setText] = useState(old?.text ?? '');
-  const [recipe, setRecipe] = useState(old?.recipe ?? null);
-  const [added, setAdded] = useState(false);
-  const chosen = recipe && get(recipe);
-  const close = () => open(null);
-  const save = (e) => {
-    e.preventDefault();
-    if (text.trim()) put('meal', id, { text: text.trim(), recipe, date: day });
-    else if (old) remove('meal', id);
-    close();
-  };
-  const list = all('list').find((l) => l.id === 'list-groceries') ?? all('list')[0];
-  const shop = () => {
-    for (const line of chosen.items.split('\n')) if (line.trim()) put('item', newId('item'), { list: list.id, text: line.trim(), done: false, at: Date.now() });
-    setAdded(true);
-  };
-  const ideas = all('recipe').filter((r) => !text || r.name.toLowerCase().includes(text.toLowerCase())).slice(0, 12);
-  return html`
-    <${Sheet} title=${`${name}, ${say(day, { weekday: 'long' })}`} onClose=${close} actions=${html`
-      ${old && html`<button class="btn soft danger" onClick=${() => { remove('meal', id); close(); }}><${Icon} name="bin" />Clear</button>`}
-      <button class="btn soft" onClick=${close}>Cancel</button><button class="btn" type="submit" form="meal">Save meal</button>`}>
-      <form id="meal" onSubmit=${save}>
-        <${Field} label="What are you eating?"><input value=${text} maxlength="120" placeholder="Veggie tacos" onInput=${(e) => { setText(e.target.value); setRecipe(null); }} /><//>
-        ${!chosen && ideas.length > 0 && html`<${Group} label="From your recipes"><div class="chips">${ideas.map((r) => html`<button type="button" class="chip" key=${r.id} onClick=${() => { setText(r.name); setRecipe(r.id); }}>${r.name}</button>`)}</div><//>`}
-        ${chosen && html`
-          <${RecipeText} recipe=${chosen} />
-          ${list && chosen.items?.trim() && html`<button type="button" class="btn soft" disabled=${added} onClick=${shop}><${Icon} name=${added ? 'tick' : 'lists'} />${added ? 'Added to the list' : `Add ingredients to ${list.name}`}</button>`}`}
-      </form>
-    <//>`;
-}
-
-const RecipeText = ({ recipe }) => html`
-  <div class="recipe">
-    ${recipe.items?.trim() && html`<div><h4>Ingredients</h4><ul>${recipe.items.split('\n').filter((l) => l.trim()).map((l) => html`<li>${l}</li>`)}</ul></div>`}
-    ${recipe.steps?.trim() && html`<div><h4>Method</h4><p class="note">${recipe.steps}</p></div>`}
-  </div>`;
-
-function Recipes({ open }) {
-  const recipes = all('recipe').slice().sort((a, b) => a.name.localeCompare(b.name));
-  const count = (r) => (r.items || '').split('\n').filter((l) => l.trim()).length;
-  return html`
-    <${Sheet} title="Recipes" onClose=${() => open(null)} actions=${html`<button class="btn" onClick=${() => open(() => html`<${RecipeForm} open=${open} />`)}><${Icon} name="plus" />Recipe</button>`}>
-      ${!recipes.length && html`<p class="empty">Save the meals you make often. Then you can plan one with a tap and send its ingredients to your grocery list.</p>`}
-      <ul class="rows">${recipes.map((r) => html`<li key=${r.id}><button onClick=${() => open(() => html`<${RecipeForm} id=${r.id} open=${open} />`)}>${r.name}<small>${count(r)} ${count(r) === 1 ? 'ingredient' : 'ingredients'}</small></button></li>`)}</ul>
-    <//>`;
-}
-
-function RecipeForm({ id, open }) {
-  const old = id && get(id);
-  const [f, set] = useState(() => ({ name: '', items: '', steps: '', ...old }));
-  const [tried, setTried] = useState(false);
-  const back = () => open(() => html`<${Recipes} open=${open} />`);
-  const save = (e) => {
-    e.preventDefault();
-    setTried(true);
-    if (!f.name.trim()) return;
-    put('recipe', id || newId('recipe'), { ...f, name: f.name.trim() });
-    back();
-  };
-  return html`
-    <${Sheet} title=${id ? 'Recipe' : 'New recipe'} onClose=${back} actions=${html`
-      ${id && html`<button class="btn soft danger" onClick=${() => open(() => html`<${Confirm} title=${`Delete \u201c${old?.name}\u201d?`} onNo=${back} onYes=${() => { remove('recipe', id); back(); }}>Meals you planned with it stay.<//>`)}><${Icon} name="bin" />Delete</button>`}
-      <button class="btn soft" onClick=${back}>Back</button><button class="btn" type="submit" form="recipe">Save recipe</button>`}>
-      <form id="recipe" onSubmit=${save}>
-        <${Field} label="Name" hint=${tried && !f.name.trim() ? 'Give the recipe a name.' : ''}><input value=${f.name} maxlength="100" onInput=${(e) => set({ ...f, name: e.target.value })} /><//>
-        <${Field} label="Ingredients, one per line"><textarea rows="5" maxlength="4000" value=${f.items} onInput=${(e) => set({ ...f, items: e.target.value })}></textarea><//>
-        <${Field} label="Method"><textarea rows="4" maxlength="8000" value=${f.steps} onInput=${(e) => set({ ...f, steps: e.target.value })}></textarea><//>
-      </form>
-    <//>`;
-}
-
-export function Lists({ open }) {
-  const lists = all('list').slice().sort(byOrder);
-  const [chosen, choose] = useState(null);
-  const list = lists.find((l) => l.id === chosen) ?? lists[0];
+/** Everything on one list, with a box to add more. */
+function Items({ id, name, color }) {
   const [text, setText] = useState('');
-  const items = list ? all('item').filter((i) => i.list === list.id).sort((a, b) => a.done - b.done || a.at - b.at) : [];
+  const items = all('item').filter((i) => i.list === id).sort((a, b) => a.done - b.done || a.at - b.at);
   const ticked = items.filter((i) => i.done);
+  const label = id === TODO ? 'Add a to-do' : `Add to ${name}`;
   const add = (e) => {
     e.preventDefault();
-    if (text.trim()) put('item', newId('item'), { list: list.id, text: text.trim(), done: false, at: Date.now() });
+    if (text.trim()) put('item', newId('item'), { list: id, text: text.trim(), done: false, at: Date.now() });
     setText('');
   };
   return html`
-    <div class="tools">
-      <div class="tabs" role="group" aria-label="Lists">${lists.map((l) => html`<button key=${l.id} style=${tint(l.color)} aria-pressed=${l.id === list?.id} onClick=${() => choose(l.id)}>${l.name}<b>${all('item').filter((i) => i.list === l.id && !i.done).length || ''}</b></button>`)}</div>
-      ${list && html`<button class="btn soft" onClick=${() => open(() => html`<${ListForm} id=${list.id} open=${open} />`)}>Edit list</button>`}
-      <button class="btn" onClick=${() => open(() => html`<${ListForm} open=${open} />`)}><${Icon} name="plus" />List</button>
+    <form class="quick" onSubmit=${add} style=${tint(color)}><input value=${text} maxlength="160" enterkeyhint="done" aria-label=${label} placeholder=${label} onInput=${(e) => setText(e.target.value)} /><button class="btn" type="submit">Add</button></form>
+    <div class="scroll"><div class="items" style=${tint(color)}>
+      ${items.map((i) => html`<button key=${i.id} class=${`item ${i.done ? 'ticked' : ''}`} aria-pressed=${i.done} onClick=${() => put('item', i.id, { ...get(i.id), done: !i.done })}><span class="box"><${Icon} name="tick" size=${20} /></span>${i.text}</button>`)}
+      ${!items.length && html`<p class="quiet">Nothing on this list.</p>`}
     </div>
-    ${!list ? html`<p class="empty">Make a list for groceries, packing or birthday wishes.</p>` : html`
-      <form class="quick" onSubmit=${add} style=${tint(list.color)}><input value=${text} maxlength="160" enterkeyhint="done" aria-label=${`Add to ${list.name}`} placeholder=${`Add to ${list.name}`} onInput=${(e) => setText(e.target.value)} /><button class="btn" type="submit">Add</button></form>
-      <div class="scroll"><div class="items" style=${tint(list.color)}>
-        ${items.map((i) => html`<button key=${i.id} class=${`item ${i.done ? 'ticked' : ''}`} aria-pressed=${i.done} onClick=${() => put('item', i.id, { ...get(i.id), done: !i.done })}><span class="box"><${Icon} name="tick" size=${20} /></span>${i.text}</button>`)}
-        ${!items.length && html`<p class="quiet">Nothing on this list.</p>`}
-      </div>
-      ${ticked.length > 0 && html`<button class="btn soft clear" onClick=${() => ticked.forEach((i) => remove('item', i.id))}>Clear ${ticked.length} ticked</button>`}</div>`}`;
+    ${ticked.length > 0 && html`<button class="btn soft clear" onClick=${() => ticked.forEach((i) => remove('item', i.id))}>Clear ${ticked.length} ticked</button>`}</div>`;
+}
+
+export const Groceries = () => html`
+  <div class="tools"><h1>Groceries</h1></div>
+  <${Items} id=${GROCERIES} name="Groceries" color=${get(GROCERIES)?.color ?? 4} />`;
+
+/** The to-dos. Lists made in older versions of Roost show next to them, so nothing gets lost. */
+export function ToDos({ open }) {
+  const own = all('list').filter((l) => l.id !== GROCERIES && l.id !== TODO).sort(byOrder);
+  const lists = [{ id: TODO, name: 'To-Dos', color: get(TODO)?.color ?? 6 }, ...own];
+  const [chosen, choose] = useState(TODO);
+  const list = lists.find((l) => l.id === chosen) ?? lists[0];
+  return html`
+    <div class="tools">
+      ${own.length
+        ? html`<div class="tabs" role="group" aria-label="Lists">${lists.map((l) => html`<button key=${l.id} style=${tint(l.color)} aria-pressed=${l.id === list.id} onClick=${() => choose(l.id)}>${l.name}<b>${all('item').filter((i) => i.list === l.id && !i.done).length || ''}</b></button>`)}</div>`
+        : html`<h1>To-Dos</h1>`}
+      ${list.id !== TODO && html`<button class="btn soft" onClick=${() => open(() => html`<${ListForm} id=${list.id} open=${open} />`)}>Edit list</button>`}
+    </div>
+    <${Items} ...${list} />`;
 }
 
 function ListForm({ id, open }) {
-  const old = id && get(id);
+  const old = get(id);
   const [f, set] = useState(() => ({ name: '', color: 5, ...old }));
   const [tried, setTried] = useState(false);
   const close = () => open(null);
@@ -300,7 +213,7 @@ function ListForm({ id, open }) {
     e.preventDefault();
     setTried(true);
     if (!f.name.trim()) return;
-    put('list', id || newId('list'), { ...f, name: f.name.trim(), order: f.order ?? all('list').length });
+    put('list', id, { ...f, name: f.name.trim() });
     close();
   };
   const items = () => all('item').filter((i) => i.list === id);
@@ -310,8 +223,8 @@ function ListForm({ id, open }) {
     close();
   };
   return html`
-    <${Sheet} title=${id ? 'Edit list' : 'New list'} onClose=${close} actions=${html`
-      ${id && html`<button class="btn soft danger" onClick=${() => open(() => html`<${Confirm} title=${`Delete \u201c${old?.name}\u201d?`} onNo=${close} onYes=${drop}>Everything on it goes too: ${items().length} ${items().length === 1 ? 'item' : 'items'}.<//>`)}><${Icon} name="bin" />Delete list</button>`}
+    <${Sheet} title="Edit list" onClose=${close} actions=${html`
+      <button class="btn soft danger" onClick=${() => open(() => html`<${Confirm} title=${`Delete \u201c${old?.name}\u201d?`} onNo=${close} onYes=${drop}>Everything on it goes too: ${items().length} ${items().length === 1 ? 'item' : 'items'}.<//>`)}><${Icon} name="bin" />Delete list</button>
       <button class="btn soft" onClick=${close}>Cancel</button><button class="btn" type="submit" form="list">Save list</button>`}>
       <form id="list" onSubmit=${save}>
         <${Field} label="Name" hint=${tried && !f.name.trim() ? 'Give the list a name.' : ''}><input value=${f.name} maxlength="40" onInput=${(e) => set({ ...f, name: e.target.value })} /><//>

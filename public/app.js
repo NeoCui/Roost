@@ -3,13 +3,13 @@ import { get, openStore, people, photos, settings, store, watch } from './store.
 import { clock, say, today } from './time.js';
 import { Icon, OtherClock, PinPad, Sheet, Wire, checkPin, isHomeScreen, isIos, isLocked, lockNow, skyIcon } from './ui.js';
 import { Calendar } from './calendar.js';
-import { Chores, Lists, Meals, Photos, Stars } from './home.js';
+import { Chores, Groceries, Photos, Stars, ToDos } from './home.js';
 import { Night, Slideshow, isNight } from './rest.js';
 import { AddDevice, Settings, TownForm } from './settings.js';
 import { Join, Start, Waiting } from './welcome.js';
 
 const VIEWS = [
-  ['calendar', 'Calendar', 'calendar', Calendar], ['chores', 'Chores', 'chores', Chores], ['meals', 'Meals', 'meals', Meals], ['lists', 'Lists', 'lists', Lists],
+  ['calendar', 'Calendar', 'calendar', Calendar], ['chores', 'Chores', 'chores', Chores], ['todos', 'To-Dos', 'todos', ToDos], ['groceries', 'Groceries', 'groceries', Groceries],
   ['stars', 'Stars', 'star', Stars], ['photos', 'Photos', 'photos', Photos], ['settings', 'Settings', 'settings', Settings],
 ];
 const QUIET = 'roost-quiet-start';
