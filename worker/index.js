@@ -176,6 +176,8 @@ export class Family extends DurableObject {
       CREATE TABLE IF NOT EXISTS miss (ip TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS seen (edit TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
+    // Servers from before January 2027 don't have these two yet.
+    if (!this.sql.exec('PRAGMA table_info(session)').toArray().some((c) => c.name === 'key')) this.sql.exec('ALTER TABLE session ADD COLUMN key TEXT; ALTER TABLE session ADD COLUMN name TEXT;');
   }
 
   meta(k) {
@@ -193,6 +195,11 @@ export class Family extends DurableObject {
   /** Until the first record is saved, setting up can start over: the answer with the family code may have got lost. */
   get started() {
     return this.meta('code') !== null && this.rev > 0;
+  }
+
+  /** Whether every device that isn't in yet is turned away. Deploying with LET_IN:1 lifts that, for when all of them are lost. */
+  get only() {
+    return this.meta('only') === '1' && this.env.LET_IN !== '1';
   }
 
   put(id, kind, data) {
@@ -223,17 +230,37 @@ export class Family extends DurableObject {
     return token;
   }
 
+  /** Notes what a device is called, and the key that lets it back in if its cookie gets lost. */
+  async introduce(session, { key, name }) {
+    if (key) this.sql.exec('UPDATE session SET key = ?, name = ? WHERE hash = ?', await sha256(String(key)), String(name ?? '').slice(0, 40), session);
+  }
+
+  /** Whether a device is in already, going by its cookie or its key. */
+  async knows(session, key) {
+    return !!session || (!!key && this.sql.exec('SELECT 1 FROM session WHERE key = ?', await sha256(String(key))).toArray().length > 0);
+  }
+
+  /** Lists the devices that are in, after changing who is. */
+  async devices(request, session) {
+    const { only, remove } = (request.method === 'POST' && (await request.json().catch(() => null))) || {};
+    if (typeof only === 'boolean') this.setMeta('only', only ? 1 : 0);
+    if (remove) this.sql.exec('DELETE FROM session WHERE COALESCE(key, hash) = ? AND hash <> ?', String(remove), session);
+    // A device that lost its cookie and came back has two sessions, but it's listed once.
+    const rows = this.sql.exec('SELECT COALESCE(key, hash) AS id, name, MAX(at) AS at, SUM(hash = ?) AS here FROM session GROUP BY COALESCE(key, hash) ORDER BY here DESC, at DESC', session).toArray();
+    return json({ only: this.only, devices: rows.map((r) => ({ ...r, here: !!r.here })) });
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
     const secure = url.protocol === 'https:';
 
     const share = url.pathname.match(/^\/family\/([0-9a-f]{40})\.ics$/);
-    if (share) return share[1] === this.meta('share') ? this.calendarFile() : fail(404, 'Not found.');
+    if (share) return share[1] === this.meta('share') && !this.only ? this.calendarFile() : fail(404, 'Not found.');
 
-    if (route === 'GET /api/hello') {
-      return json({ started: this.started, member: (await this.sessionOf(readCookie(request))) !== null });
-    }
+    const token = readCookie(request);
+    const session = await this.sessionOf(token);
+    if (route === 'GET /api/hello') return json({ started: this.started, member: !!session });
 
     if (route === 'POST /api/start') {
       const code = newCode();
@@ -254,18 +281,20 @@ export class Family extends DurableObject {
         this.sql.exec('INSERT INTO miss (ip, at) VALUES (?, ?)', ip, Date.now());
         return fail(401, 'That family code didn\u2019t work. Check it and try again.');
       }
-      return json({ ok: true }, 200, { 'set-cookie': cookieFor(await this.signIn(), secure) });
+      if (this.only && !(await this.knows(session, body.key))) return fail(401, 'This Roost only lets in devices its family chose. To add this one, open Settings on one of those devices, then Choose which devices can open Roost.');
+      const mine = session ? token : await this.signIn();
+      await this.introduce(await sha256(mine), body);
+      return json({ ok: true }, 200, { 'set-cookie': cookieFor(mine, secure) });
     }
 
-    const token = readCookie(request);
-    const session = await this.sessionOf(token);
     if (!session) return fail(401, 'Not signed in.');
 
     if (route === 'POST /api/sync') return this.sync(request, token, session, secure);
+    if (route === 'GET /api/devices' || route === 'POST /api/devices') return this.devices(request, session);
     if (route === 'POST /api/calendar') return this.saveCalendar(await request.json());
     if (route === 'POST /api/newcode') return this.replaceCode(session);
     if (route === 'POST /api/leave') {
-      this.sql.exec('DELETE FROM session WHERE hash = ?', session);
+      this.sql.exec('DELETE FROM session WHERE hash = ?1 OR key = (SELECT key FROM session WHERE hash = ?1)', session);
       return json({ ok: true }, 200, { 'set-cookie': cookieFor('', secure, 0) });
     }
 
@@ -287,6 +316,7 @@ export class Family extends DurableObject {
   async sync(request, token, session, secure) {
     const body = await request.json().catch(() => null);
     if (!body || !Number.isInteger(body.since) || !Array.isArray(body.ops) || body.ops.length > 500) return fail(400, 'Bad request.');
+    await this.introduce(session, body);
     this.tidy();
     this.ctx.storage.transactionSync(() => {
       for (const op of body.ops) {
@@ -309,11 +339,11 @@ export class Family extends DurableObject {
 
     const headers = {};
     const at = this.sql.exec('SELECT at FROM session WHERE hash = ?', session).toArray()[0]?.at ?? 0;
-    if (Date.now() - at > 7 * DAY) {
+    if (Date.now() - at > 3600000) {
       this.sql.exec('UPDATE session SET at = ? WHERE hash = ?', Date.now(), session);
       headers['set-cookie'] = cookieFor(token, secure);
     }
-    return json({ rev: this.rev, full, share: this.meta('share'), recs: rows.map((r) => ({ id: r.id, kind: r.kind, data: r.data === null ? null : JSON.parse(r.data) })) }, 200, headers);
+    return json({ rev: this.rev, full, only: this.only, share: this.only ? null : this.meta('share'), recs: rows.map((r) => ({ id: r.id, kind: r.kind, data: r.data === null ? null : JSON.parse(r.data) })) }, 200, headers);
   }
 
   /** Once a day: folds old ticked chores into each person's star total and clears out what nobody needs. */

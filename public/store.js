@@ -19,11 +19,15 @@ const keep = (name, value) => {
   }
 };
 
+export const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const isHomeScreen = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
 export const store = {
   phase: 'loading', // loading | start | join | offline | ready
   online: true,
   waiting: 0,
   share: saved('share', ''),
+  only: false, // whether new devices are turned away
   feeds: {},
   weather: saved('weather', null),
   weatherFailed: false,
@@ -135,6 +139,31 @@ const send = (path, body, options) => call(path, { method: 'POST', headers: { 'c
 export const familyCode = () => saved('code', '');
 export const showCode = (code) => code.replace(/(.{4})(?=.)/g, '$1-');
 
+/** Such as "iPad" or "Windows PC (Edge)". Each browser signs in separately, and so do Safari and the Home Screen app. */
+function deviceName() {
+  const of = (...kinds) => kinds.find(([pattern]) => pattern.test(navigator.userAgent))[1];
+  const kind = isIos ? of([/iPhone|iPod/, 'iPhone'], [/./, 'iPad']) : of([/Android/, 'Android'], [/Windows/, 'Windows PC'], [/CrOS/, 'Chromebook'], [/Mac/, 'Mac'], [/./, 'Computer']);
+  const browser = of([/Edg/, 'Edge'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/./, 'Safari']);
+  return isIos && isHomeScreen ? kind : `${kind} (${browser})`;
+}
+/** Tells the server which device this is. With its own key, it can come back after losing its cookie. */
+function thisDevice() {
+  const key = saved('key', '') || [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  keep('key', key);
+  return { key, name: deviceName() };
+}
+function setOnly(only) {
+  if (store.only === only) return;
+  store.only = only;
+  redraw();
+}
+/** Lists the devices that can open this Roost. A change is { only } to turn away all others or not, or { remove } to take one off. */
+export async function devices(change) {
+  const answer = await (change ? send('/api/devices', change) : call('/api/devices'));
+  setOnly(answer.only);
+  return answer.devices;
+}
+
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const CHINA = 'Asia/Shanghai';
 const isUs = (zone) => /-US$/.test(navigator.language) && /^America\/|^Pacific\/Honolulu$/.test(zone);
@@ -164,7 +193,7 @@ export async function start(members) {
 
 export async function join(code) {
   const clean = String(code).toUpperCase().replace(/[^0-9A-Z]/g, '');
-  await send('/api/join', { code: clean });
+  await send('/api/join', { code: clean, ...thisDevice() });
   keep('code', clean);
   recs = new Map();
   lists.clear();
@@ -201,6 +230,7 @@ async function signedOut() {
 let syncing = false;
 let again = false;
 let rejoined = 0;
+let introduced = false;
 async function sync() {
   if (syncing) {
     again = true;
@@ -209,7 +239,8 @@ async function sync() {
   syncing = true;
   const sent = outbox.slice(0, 400);
   try {
-    const answer = await send('/api/sync', { since: rev, ops: sent });
+    const answer = await send('/api/sync', { since: rev, ops: sent, ...(!introduced && thisDevice()) });
+    introduced = true;
     outbox = outbox.filter((op) => !sent.includes(op));
     const mine = new Set(outbox.map((op) => op.id));
     if (answer.full) {
@@ -222,6 +253,7 @@ async function sync() {
     store.online = true;
     store.waiting = outbox.length;
     if (store.share !== answer.share) keep('share', (store.share = answer.share));
+    setOnly(answer.only);
     if (news) {
       persist();
       changed();
@@ -231,7 +263,7 @@ async function sync() {
   } catch (e) {
     if (e.status === 401 && familyCode() && Date.now() - rejoined > 60000) {
       try {
-        await send('/api/join', { code: familyCode() });
+        await send('/api/join', { code: familyCode(), ...thisDevice() });
         rejoined = Date.now();
         again = true;
       } catch (e2) {

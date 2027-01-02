@@ -35,9 +35,10 @@ That takes about 20 minutes. To run a single test, use `node run.js t17.js`. Tes
 | `t18.js` | Suggested places for an event |
 | `t19.js` | Photos stay on the device |
 | `t20.js` | Moving photos off servers that were set up before December 30, 2026 |
-| `t21.js` | Daily cleanup, old devices, weekly cookie renewal and automatic rejoining |
+| `t21.js` | Daily cleanup, old devices, cookie renewal, automatic rejoining, and getting back in when every chosen device is lost |
 | `t22.js` | Events past midnight, far away, or of someone who was removed |
 | `t23.js` | US and China holidays, China's days off and the second clock |
+| `t24.js` | Choosing which devices can open Roost |
 | `stress.js` | Many changes at once, and reloading just after adding an item |
 
 `t11.js` and `t18.js` ask the real town and map services. `zip-check.js` downloads the GeoNames list the first time. These checks need internet.

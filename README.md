@@ -11,6 +11,7 @@ A family wall calendar for an old iPad: calendar, chores, stars, to-dos, groceri
 - **To-Dos and groceries:** shared lists that everyone can add to and tick off.
 - **US and China:** the holidays of both countries, and what time it is in China. You can turn each of them off.
 - **Photos:** they play when nobody is using the screen. They stay on the iPad and are never uploaded.
+- **Only your devices:** choose which devices can open your Roost. Every other one is turned away, even with the family code.
 - **And more:** weather, a parent lock, a dim galaxy and clock at night, and it keeps working without Wi-Fi.
 
 Everyone in the family is one of 18 animals. Phones and PCs can open the same Roost.
@@ -24,6 +25,8 @@ You need a Windows PC, [Node.js](https://nodejs.org) 22.19 or newer, and a [free
 3. Follow the [setup guide](docs/Roost%20setup%20guide.pdf) to put Roost on the iPad.
 
 To update, get the new files and run `install.cmd` again. Your family's data stays.
+
+If you only let in certain devices and lose all of them, open this folder, type `cmd` in the address bar, press Enter and run `npx wrangler deploy --var LET_IN:1`. Join with your family code, then run `install.cmd` to keep other devices out again.
 
 To remove Roost, first choose **Remove Roost from this device** in Settings on each device. Then open this folder, type `cmd` in the address bar, press Enter and run `npx wrangler delete`. That also deletes everything stored online, and it can't be undone.
 

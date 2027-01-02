@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ALL = [
-  't14.js', 't15.js', 't17.js', 't18.js', 't19.js', 't22.js', 't23.js',
+  't14.js', 't15.js', 't17.js', 't18.js', 't19.js', 't22.js', 't23.js', 't24.js',
   't1.js+t2.js+t3.js+t4.js+t5.js webkit+t8.js+t9.js+stress.js+t10.js+t11.js+zip-check.js+t12.js+t13.js+t16.js older/public ../public+t16.js older/public ../public /+t5.js edge',
   't6.js',
   't20.js', 't21.js',

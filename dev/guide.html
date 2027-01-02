@@ -198,6 +198,7 @@ td:first-child { width: 34%; font-weight: 600; }
     <tr><td>The clock is wrong</td><td>On the iPad, go to <span class="path">Settings &gt; General &gt; Date &amp; Time</span> and choose your time zone.</td></tr>
     <tr><td>The screen goes dim in the evening</td><td>That&rsquo;s night mode. Tap the screen to wake it.</td></tr>
     <tr><td>Someone lost a phone</td><td>Go to <span class="path">Settings &gt; Sign out every other device</span>. Then add your other devices again with the new code. Phones that show Roost events in their own calendar app need the new link too.</td></tr>
+    <tr><td>You lost every device you let in</td><td>Open the Roost folder, type <b>cmd</b> in the address bar, press Enter and run <b>npx wrangler deploy --var LET_IN:1</b>. Join with your family code, then double-click install.cmd to keep other devices out again.</td></tr>
   </table>
   <footer><span>Roost setup guide</span><span>7</span></footer>
 </section>
@@ -207,6 +208,7 @@ td:first-child { width: 34%; font-weight: 600; }
   <table style="margin-top: .08in">
     <tr><td>Cost</td><td>Cloudflare&rsquo;s free plan allows 100,000 requests a day. A wall iPad that&rsquo;s always on uses about 9% of that. If you ever went over, Roost would pause until the next day. It wouldn&rsquo;t send you a bill.</td></tr>
     <tr><td>Your data</td><td>It&rsquo;s stored in your own Cloudflare account, and a device needs your family code to open it. Anyone with your calendar link for phones can see your events. Your town and the places you type go to free weather and map services. Photos stay on the iPad.</td></tr>
+    <tr><td>Only your devices</td><td>To keep every other device out, even with the family code, go to <span class="path">Settings &gt; Choose which devices can open Roost</span> and turn on <b>Only let in the devices below</b>. Each browser counts as its own device. The calendar link for phones is off while this is on.</td></tr>
     <tr><td>Holidays and China&rsquo;s time</td><td>US and China holidays show in the calendar and with your photos. China&rsquo;s time is at the top of the screen. To turn any of them off, go to <span class="path">Settings &gt; US and China</span>. China announces its days off for the next year every November. Roost has those for 2027.</td></tr>
 <tr><td>How far back</td><td>Ticked chores and used rewards are deleted after two months. Stars and events stay.</td></tr>
     <tr><td>Giving away the iPad</td><td>In Roost, go to <span class="path">Settings &gt; Remove Roost from this device</span>. Then delete its icon from the Home Screen, because it holds your family code.</td></tr>

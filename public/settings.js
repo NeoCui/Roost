@@ -1,8 +1,9 @@
 import { html, useEffect, useState } from './vendor/preact-htm.js';
-import { all, familyCode, findTowns, get, leave, newId, people, photos, put, refreshWeather, remove, replaceCode, saveCalendar, saveDevice, saveSettings, settings, showCode, store } from './store.js';
+import { all, devices, familyCode, findTowns, get, leave, newId, people, photos, put, refreshWeather, remove, replaceCode, saveCalendar, saveDevice, saveSettings, settings, showCode, store } from './store.js';
 import { Animal, Animals, Choice, Confirm, Field, Group, Icon, Oops, People, PinPad, Sheet, Swatches, Switch, freeColor, isHomeScreen, isIos, lockHash, lockNow, tint, useJob } from './ui.js';
 import { HomeSteps } from './welcome.js';
 import { animalOf, freeAnimal } from './animals.js';
+import { addDays, keyOf, say, today } from './time.js';
 
 const Part = ({ title, children, note }) => html`<section class="part"><h2>${title}</h2>${note && html`<p class="hint">${note}</p>`}${children}</section>`;
 const Link = ({ to, children }) => html`<a href=${to} target="_blank" rel="noopener">${children}</a>`;
@@ -29,8 +30,9 @@ export function Settings({ open }) {
         <button class="btn soft" onClick=${() => open(() => html`<${ShareForm} open=${open} />`)}>See Roost events on your phone</button>
       <//>
 
-      <${Part} title="Phones and tablets" note="Everyone in the family can use the same Roost.">
+      <${Part} title="Phones and tablets" note=${store.only ? 'Only the devices you chose can open this Roost.' : 'Everyone in the family can use the same Roost.'}>
         <button class="btn" onClick=${() => open(() => html`<${AddDevice} open=${open} />`)}><${Icon} name="phone" />Add a phone or tablet</button>
+        <button class="btn soft" onClick=${() => open(() => html`<${Devices} open=${open} />`)}>Choose which devices can open Roost</button>
         ${isIos && !isHomeScreen && html`<button class="btn soft" onClick=${() => open(() => html`<${Sheet} title="Put Roost on this Home Screen" onClose=${() => open(null)}><${HomeSteps} code=${familyCode()} /><//>`)}>Put Roost on this Home Screen</button>`}
         <button class="btn soft" onClick=${() => open(() => html`<${NewCode} open=${open} />`)}>Sign out every other device</button>
         <button class="btn soft danger" onClick=${() => open(() => html`<${Leave} open=${open} />`)}>Remove Roost from this device</button>
@@ -132,6 +134,7 @@ function CalendarForm({ id, open }) {
 
 function ShareForm({ open }) {
   const link = `${location.origin}/family/${store.share}.ics`;
+  if (store.only) return html`<${Sheet} title="See Roost events on your phone" onClose=${() => open(null)}><p>This is off, because only the devices you chose can open this Roost. You can change that under <b>Choose which devices can open Roost</b>.</p><//>`;
   return html`
     <${Sheet} title="See Roost events on your phone" onClose=${() => open(null)}>
       <p>Events you add in Roost can also appear in your phone\u2019s own calendar app. Subscribe to this link there:</p>
@@ -160,8 +163,40 @@ function Code({ text }) {
   return path && html`<svg class="qr" role="img" aria-label="Code to scan with a camera" viewBox=${`-3 -3 ${path.n + 6} ${path.n + 6}`} shape-rendering="crispEdges"><rect x="-3" y="-3" width="100%" height="100%" fill="#fff" /><path d=${path.d} fill="#13262b" /></svg>`;
 }
 
+/** The devices that are in, and a switch that turns away every other one. */
+function Devices({ open, change }) {
+  const [list, setList] = useState([]);
+  const [job, run] = useJob();
+  const ask = (part) => run(async () => setList(await devices(part)));
+  useEffect(() => void ask(change), []);
+  const used = (at) => {
+    const day = keyOf(new Date(at));
+    return day === today() ? 'Used today' : day === addDays(today(), -1) ? 'Used yesterday' : `Last used ${say(day, { month: 'long', day: 'numeric' })}`;
+  };
+  const back = (part) => open(() => html`<${Devices} open=${open} change=${part} />`);
+  const confirm = (d, name) => open(() => html`<${Confirm} title=${`Remove ${name}?`} yes="Remove" onNo=${() => back()} onYes=${() => back({ remove: d.id })}>It\u2019s signed out and can\u2019t open this Roost again while only your devices are let in.<//>`);
+  return html`
+    <${Sheet} title="Which devices can open Roost?" onClose=${() => open(null)} actions=${html`<button class="btn" onClick=${() => open(null)}>Done</button>`}>
+      ${list.length > 0 && html`
+        <${Switch} on=${store.only} onChange=${(only) => ask({ only })}>Only let in the devices below<//>
+        <p class="hint">${store.only ? 'Every other device is turned away, even with the family code. To add one, turn this off, add it, then turn this on again.' : 'Right now, any device with your family code can join. Turn this on to keep others out and to remove devices.'}</p>
+        <ul class="rows">${list.map((d) => {
+          const name = d.name || 'Unknown device';
+          return html`<li key=${d.id} class="device"><${Icon} name=${/iPad|iPhone|Android/.test(name) ? 'phone' : 'globe'} /><span>${name}<small>${d.here ? 'This device' : used(d.at)}</small></span>${store.only && !d.here && html`<button class="btn soft danger small" aria-label=${`Remove ${name}`} onClick=${() => confirm(d, name)}>Remove</button>`}</li>`;
+        })}</ul>`}
+      ${job.error && html`<${Oops}>${job.error}<//>`}
+    <//>`;
+}
+
 export function AddDevice({ open, first }) {
   const code = familyCode();
+  if (store.only) return html`
+    <${Sheet} title="Add a phone or tablet" onClose=${() => open(null)} actions=${html`<button class="btn soft" onClick=${() => open(null)}>Cancel</button><button class="btn" onClick=${() => open(() => html`<${Devices} open=${open} />`)}>Choose devices</button>`}>
+      <p>Only the devices you chose can open this Roost. To add another one, first turn off <b>Only let in the devices below</b>. Once it\u2019s in, turn that on again.</p>
+      <p>Your family code:</p>
+      <p class="code">${showCode(code)}</p>
+      <p class="hint">Write it down and keep it private. If all of your devices are ever lost, you need it to get back in.</p>
+    <//>`;
   return html`
     <${Sheet} title=${first ? 'Now set up the iPad' : 'Add a phone or tablet'} onClose=${() => open(null)} actions=${html`<button class="btn" onClick=${() => open(null)}>Done</button>`}>
       <div class="add-device">

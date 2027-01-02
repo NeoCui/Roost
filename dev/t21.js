@@ -10,8 +10,8 @@ const root = path.dirname(__dirname);
 const wrangler = path.join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const ok = (name) => console.log('  ok', name);
 const DAY = 86400000;
-async function serve(work) {
-  const server = spawn(process.execPath, [wrangler, 'dev', '--port', new URL(URL_).port, '--ip', '127.0.0.1', '--persist-to', state], { cwd: root, stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' } });
+async function serve(work, ...more) {
+  const server = spawn(process.execPath, [wrangler, 'dev', '--port', new URL(URL_).port, '--ip', '127.0.0.1', '--persist-to', state, ...more], { cwd: root, stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' } });
   try {
     for (let i = 0; i < 90; i++) {
       await wait(500);
@@ -34,7 +34,7 @@ const stars = (p) => p.evaluate(async () => {
 });
 const item = (name) => ({ id: `item-${name}`, kind: 'item', data: { list: 'list-groceries', text: name, at: Date.now(), done: false } });
 async function check(browser) {
-  const { cookie, since, floor, saved, edge, old } = await serve(async () => {
+  const { code, cookie, since, floor, saved, edge, old } = await serve(async () => {
     const now = Date.now();
     const day = (age) => new Date(now - age * DAY).toISOString().slice(0, 10);
     const old = day(63), edge = day(62);
@@ -55,9 +55,11 @@ async function check(browser) {
     const since = (await sync([])).rev;
     const floor = (await sync([{ ...item('Flour'), data: null }])).rev;
     await sync([{ ...item('Milk'), data: null }, item('Rice')]);
-    return { cookie, since, floor, saved, edge, old };
+    return { code, cookie, since, floor, saved, edge, old };
   });
   database((db) => {
+    // As on servers from before January 2027.
+    db.exec('ALTER TABLE session DROP COLUMN key; ALTER TABLE session DROP COLUMN name;');
     db.exec(`DELETE FROM meta WHERE k='tidied';
       UPDATE session SET at=at-${7 * DAY + 3600000};
       UPDATE rec SET at=at-${31 * DAY} WHERE id='item-Flour' AND data IS NULL;
@@ -94,6 +96,19 @@ async function check(browser) {
     assert.deepEqual(db.prepare("SELECT id FROM rec WHERE kind='item' AND data IS NULL").all().map((r) => r.id), ['item-Milk']);
   });
   ok('only deletions older than 30 days disappear; older devices get the full family');
+
+  const post = (path, body, headers) => fetch(URL_ + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const fresh = (n) => ({ code, key: String(n).repeat(32), name: 'iPad' });
+  await serve(async () => {
+    assert.equal((await (await post('/api/devices', { only: true }, { cookie })).json()).only, true);
+    assert.equal((await post('/api/join', fresh(1))).status, 401);
+  });
+  await serve(async () => assert.equal((await post('/api/join', fresh(1))).status, 200), '--var', 'LET_IN:1');
+  await serve(async () => {
+    assert.equal((await post('/api/join', fresh(1))).status, 200);
+    assert.equal((await post('/api/join', fresh(2))).status, 401);
+  });
+  ok('when every chosen device is lost, LET_IN lets a new one in, and afterwards only that one');
 }
 (async () => {
   const clear = () => fs.rmSync(state, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });

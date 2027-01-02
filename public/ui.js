@@ -1,5 +1,5 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
-import { otherClock, people, settings } from './store.js';
+import { isHomeScreen, isIos, otherClock, people, settings } from './store.js';
 import { clock, say, textIn } from './time.js';
 import { ANIMALS, animalOf } from './animals.js';
 
@@ -17,8 +17,7 @@ const COLORS = [
 ];
 export const freeColor = (family) => [5, 0, 3, 7, 1, 4, 8, 2, 6, 9].find((c) => !family.some((p) => p.color === c)) ?? 5;
 
-export const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-export const isHomeScreen = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export { isHomeScreen, isIos };
 
 export const tint = (color) => {
   const c = COLORS[color] ?? COLORS[9];
