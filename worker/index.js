@@ -235,9 +235,11 @@ export class Family extends DurableObject {
     if (key) this.sql.exec('UPDATE session SET key = ?, name = ? WHERE hash = ?', await sha256(String(key)), String(name ?? '').slice(0, 40), session);
   }
 
-  /** Whether a device is in already, going by its cookie or its key. */
-  async knows(session, key) {
-    return !!session || (!!key && this.sql.exec('SELECT 1 FROM session WHERE key = ?', await sha256(String(key))).toArray().length > 0);
+  /** Who can join while new devices are turned away: one that's in already, going by its cookie or its key. Once nobody is in any more, anyone with the family code. */
+  async welcome(session, key) {
+    const mine = key && (await sha256(String(key)));
+    const keys = this.sql.exec('SELECT key FROM session').toArray().map((r) => r.key);
+    return !!session || !keys.length || (!!mine && keys.includes(mine));
   }
 
   /** Lists the devices that are in, after changing who is. */
@@ -281,7 +283,7 @@ export class Family extends DurableObject {
         this.sql.exec('INSERT INTO miss (ip, at) VALUES (?, ?)', ip, Date.now());
         return fail(401, 'That family code didn\u2019t work. Check it and try again.');
       }
-      if (this.only && !(await this.knows(session, body.key))) return fail(401, 'This Roost only lets in devices its family chose. To add this one, open Settings on one of those devices, then Choose which devices can open Roost.');
+      if (this.only && !(await this.welcome(session, body.key))) return fail(401, 'This Roost only lets in devices its family chose. To add this one, open Settings on one of those devices, then Choose which devices can open Roost.');
       const mine = session ? token : await this.signIn();
       await this.introduce(await sha256(mine), body);
       return json({ ok: true }, 200, { 'set-cookie': cookieFor(mine, secure) });

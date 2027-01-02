@@ -33,7 +33,7 @@ export function Settings({ open }) {
       <${Part} title="Phones and tablets" note=${store.only ? 'Only the devices you chose can open this Roost.' : 'Everyone in the family can use the same Roost.'}>
         <button class="btn" onClick=${() => open(() => html`<${AddDevice} open=${open} />`)}><${Icon} name="phone" />Add a phone or tablet</button>
         <button class="btn soft" onClick=${() => open(() => html`<${Devices} open=${open} />`)}>Choose which devices can open Roost</button>
-        ${isIos && !isHomeScreen && html`<button class="btn soft" onClick=${() => open(() => html`<${Sheet} title="Put Roost on this Home Screen" onClose=${() => open(null)}><${HomeSteps} code=${familyCode()} /><//>`)}>Put Roost on this Home Screen</button>`}
+        ${isIos && !isHomeScreen && html`<button class="btn soft" onClick=${() => open(() => html`<${Sheet} title="Put Roost on this Home Screen" onClose=${() => open(null)}>${store.only && html`<p>The icon counts as a new device, so first turn off <b>Only let in the devices below</b> under <b>Choose which devices can open Roost</b>. Once the icon works, turn that on again.</p>`}<${HomeSteps} code=${familyCode()} /><//>`)}>Put Roost on this Home Screen</button>`}
         <button class="btn soft" onClick=${() => open(() => html`<${NewCode} open=${open} />`)}>Sign out every other device</button>
         <button class="btn soft danger" onClick=${() => open(() => html`<${Leave} open=${open} />`)}>Remove Roost from this device</button>
       <//>
@@ -261,6 +261,7 @@ function NewCode({ open }) {
 const Leave = ({ open }) => html`
   <${Sheet} title="Remove Roost from this device?" onClose=${() => open(null)} actions=${html`<button class="btn soft" onClick=${() => open(null)}>Cancel</button><button class="btn danger" onClick=${leave}>Remove</button>`}>
     <p>Your family\u2019s calendar stays safe on your other devices. To come back, you\u2019ll need the family code: <b>${showCode(familyCode())}</b></p>
+    ${store.only && html`<p>Only the devices you chose can open this Roost. If others are still in, one of them also has to let this one in again.</p>`}
     ${isIos && html`<p><b>Then delete the Roost icon from the Home Screen too.</b> It holds your family code, so a tap on it would open your calendar again.</p>`}
     ${photos().some((p) => p.src.startsWith('/album/')) && html`<p>This also deletes the photos Roost keeps on this device. The originals in your photo library stay.</p>`}
   <//>`;

@@ -80,6 +80,10 @@ const post = (path, body, headers = {}) => fetch(URL_ + path, { method: 'POST', 
   await pc.click('text=See Roost events on your phone');
   await pc.waitForSelector('text=This is off');
   assert.equal(await pc.locator('.sheet input').count(), 0); ok('Settings says so, and how to add another device');
+  await safari.click('nav >> text=Settings');
+  await safari.click('text=Put Roost on this Home Screen');
+  await safari.waitForSelector('text=The icon counts as a new device');
+  await safari.keyboard.press('Escape'); ok('so does the iPad, before its Home Screen icon would be turned away');
 
   console.log('losing things');
   await wall.context().clearCookies();
@@ -125,6 +129,20 @@ const post = (path, body, headers = {}) => fetch(URL_ + path, { method: 'POST', 
   await stranger.click('.btn.large');
   await stranger.waitForSelector('.week');
   assert.equal((await fetch(`${URL_}/family/${share}.ics`)).status, 200); ok('with the switch off, a new phone can join and the calendar link works again');
+  await pc.evaluate(async () => {
+    const { devices } = await import('/store.js');
+    for (const d of await devices({ only: true })) if (!d.here) await devices({ remove: d.id });
+  });
+  assert.equal((await post('/api/join', { code })).status, 401);
+  await pc.keyboard.press('Escape');
+  await pc.click('text=Remove Roost from this device');
+  await pc.waitForSelector('text=one of them also has to let this one in again');
+  await pc.click('.sheet .btn.danger');
+  await pc.waitForSelector('text=Join your family');
+  await pc.fill('.code-input', code);
+  await pc.click('.btn.large');
+  await pc.waitForSelector('.week');
+  assert.equal((await post('/api/join', { code })).status, 401); ok('after the last device leaves, the family code works once more, and then only that device is in');
   for (const [m, body] of [['GET'], ['POST', '{"only":true}']]) assert.equal((await fetch(URL_ + '/api/devices', { method: m, body })).status, 401); ok('strangers can\u2019t see or change the list');
 
   console.log('problems:', problems.filter((p) => !/style-src|status of 401/.test(p)).join('\n') || 'none');
