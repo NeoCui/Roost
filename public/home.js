@@ -8,8 +8,14 @@ const filtered = (picked) => people().filter((p) => !picked.size || picked.has(p
 const NeedPeople = ({ show }) => html`<p class="empty">Add your family first. <button class="btn soft small" onClick=${() => show('settings')}>Open settings</button></p>`;
 
 const PARTS = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['any', 'Any time']];
-const IDEAS = [['🛏️', 'Make the bed'], ['🪥', 'Brush teeth'], ['🎒', 'Pack school bag'], ['📚', 'Homework'], ['🐶', 'Feed the pet'], ['🍽️', 'Set the table'], ['🧸', 'Tidy up toys'], ['🗑️', 'Take out the trash'], ['🧺', 'Put laundry away'], ['🪴', 'Water the plants']];
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
+// Picture, name, part of the day and, unless it's every day, the days.
+const IDEAS = {
+  Kids: [['🧸', 'Tidy up toys', 'evening'], ['🪥', 'Brush teeth', 'morning'], ['👕', 'Get dressed', 'morning'], ['🧦', 'Clothes in the hamper', 'evening'], ['📖', 'Put books away', 'evening'], ['🍽️', 'Set the table', 'evening'], ['🛏️', 'Make the bed', 'morning'], ['🎒', 'Pack school bag', 'evening'], ['📚', 'Homework', 'afternoon']],
+  Pets: [['🐶', 'Feed the dog', 'morning'], ['🐱', 'Feed the cat', 'morning'], ['🦮', 'Walk the dog', 'morning'], ['💧', 'Fresh water for pets', 'morning'], ['🐾', 'Scoop the litter box', 'evening'], ['💩', 'Pick up after the dog', 'any', [6]], ['🐕', 'Brush the pets', 'any', [6]], ['🧼', 'Wash the pet bowls', 'any', [0]]],
+  Home: [['🍳', 'Cook dinner', 'evening'], ['🍽️', 'Load the dishwasher', 'evening'], ['🧽', 'Wipe the counters', 'evening'], ['🗑️', 'Take out the trash', 'evening'], ['🧹', 'Vacuum', 'any', [3, 6]], ['🪣', 'Mop the floors', 'any', [6]], ['🛁', 'Clean the bathrooms', 'any', [6]], ['🧺', 'Do the laundry', 'any', [0, 3]], ['👚', 'Put laundry away', 'any', [0, 3]], ['🛏️', 'Change the sheets', 'any', [0]], ['🪴', 'Water the plants', 'any', [2, 5]]],
+  Outside: [['♻️', 'Bins to the curb', 'evening', [0]], ['📬', 'Bring in the mail', 'afternoon'], ['🌿', 'Mow the lawn', 'any', [6]], ['🍂', 'Rake the leaves', 'any', [6]], ['🌱', 'Pull the weeds', 'any', [6]], ['🧹', 'Sweep the porch', 'any', [6]], ['🚗', 'Wash the car', 'any', [6]]],
+};
 const dayName = (n, style) => say(new Date(2023, 0, 1 + n), { weekday: style });
 
 export function Chores({ picked, open, guard, show }) {
@@ -73,6 +79,11 @@ function ChoreForm({ id, open }) {
   const change = (part) => set({ ...f, ...part });
   const kind = f.date ? 'once' : f.days.length === 7 ? 'daily' : 'days';
   const [repeat, setRepeat] = useState(kind);
+  const [group, setGroup] = useState('Kids');
+  const use = ([icon, title, part, days]) => {
+    change({ icon, title, part, days: days ?? WEEK });
+    setRepeat(days ? 'days' : 'daily');
+  };
   const close = () => open(null);
   const save = (e) => {
     e.preventDefault();
@@ -91,7 +102,9 @@ function ChoreForm({ id, open }) {
           <${Field} label="Picture" slim><input class="emoji-input" value=${f.icon} maxlength="8" placeholder="✨" onInput=${(e) => change({ icon: e.target.value })} /><//>
           <${Field} label="Chore" hint=${tried && !f.title.trim() ? 'Give the chore a name.' : ''}><input value=${f.title} maxlength="80" placeholder="Feed the cat" onInput=${(e) => change({ title: e.target.value })} /><//>
         </div>
-        ${!id && !f.title && html`<div class="chips ideas">${IDEAS.map(([icon, title]) => html`<button type="button" class="chip" onClick=${() => change({ icon, title })}>${icon} ${title}</button>`)}</div>`}
+        ${!id && !f.title && html`
+          <${Choice} label="Ideas" value=${group} onChange=${setGroup} options=${Object.keys(IDEAS).map((name) => [name, name])} />
+          <div class="chips ideas">${IDEAS[group].map((idea) => html`<button type="button" class="chip" key=${idea[1]} onClick=${() => use(idea)}>${idea[0]} ${idea[1]}</button>`)}</div>`}
         <${People} value=${f.people} onChange=${(p) => change({ people: p })} label="Who does it" />
         ${tried && !f.people.length && html`<${Oops}>Pick at least one person.<//>`}
         <${Group} label="How often"><${Choice} label="How often" value=${repeat} onChange=${setRepeat} options=${[['daily', 'Every day'], ['days', 'Some days'], ['once', 'Once']]} /><//>

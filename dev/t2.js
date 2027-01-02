@@ -78,8 +78,20 @@ async function main() {
   await wall.click('.sheet .chip >> text=Max');
   await wall.click('.sheet .choice >> text=Morning');
   await wall.click('text=Save chore');
-  for (const [idea, who, part] of [['Homework', ['Lily'], 'Afternoon'], ['Feed the pet', ['Max'], 'Evening'], ['Take out the trash', ['Dad'], 'Evening'], ['Water the plants', ['Mom'], 'Any time']]) {
+  await wall.click('.tools .btn >> text=Chore');
+  const pressed = async () => (await wall.locator('#chore [aria-pressed=true]').allInnerTexts()).map((t) => t.trim());
+  assert.deepEqual(await pressed(), ['Kids', 'Every day', 'Any time']);
+  await wall.click('.sheet .choice >> text=Home');
+  await wall.click('.ideas >> text=Vacuum');
+  assert.deepEqual(await pressed(), ['Some days', 'Wed', 'Sat', 'Any time']);
+  await wall.fill('[placeholder="Feed the cat"]', '');
+  await wall.click('.sheet .choice >> text=Pets');
+  await wall.click('.ideas >> text=Scoop the litter box');
+  assert.deepEqual(await pressed(), ['Every day', 'Evening']); ok('an idea also fills in its days and part of the day');
+  await wall.click('.sheet >> text=Cancel');
+  for (const [group, idea, who, part] of [['Kids', 'Homework', ['Lily'], 'Afternoon'], ['Pets', 'Feed the dog', ['Max'], 'Evening'], ['Home', 'Take out the trash', ['Dad'], 'Evening'], ['Home', 'Water the plants', ['Mom'], 'Any time']]) {
     await wall.click('.tools .btn >> text=Chore');
+    await wall.click(`.sheet .choice >> text=${group}`);
     await wall.click(`.ideas >> text=${idea}`);
     for (const w of who) await wall.click(`.sheet .chip >> text=${w}`);
     await wall.click(`.sheet .choice >> text=${part}`);
